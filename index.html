@@ -58,6 +58,7 @@ html.red .redbar{display:flex}
    <input id="q" type="search" placeholder="Ort suchen … z. B. Eutin" autocomplete="off" aria-label="Ortssuche">
    <div class="results" id="results" role="listbox"></div>
   </div>
+  <a class="icobtn" href="https://claude.ai/artifact/EQWoEBCzxVM26rcHmcQXvq" target="_blank" rel="noopener" title="Schusstafel Hochsitz (Ballistik)" aria-label="Schusstafel Hochsitz" style="text-decoration:none">📐</a>
   <button class="icobtn" id="geoBtn" title="Mein Standort" aria-label="Mein Standort">⌖</button>
   <button class="icobtn" id="redBtn" title="Rotlichtmodus" aria-label="Rotlichtmodus">◉</button>
  </div>
@@ -101,8 +102,16 @@ section>h2{font-size:20px;letter-spacing:.04em;color:var(--mut);text-transform:u
 html.red .s-top{background:#2a0808}html.red .s-ok{background:#220606}html.red .s-low{background:#190404}
 .arrow{display:inline-block;transform:rotate(0deg)}
 </style>
+<style>
+.wprefs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.wchip{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 13px;cursor:pointer;font-size:14px;color:var(--mut)}
+.wchip.on{background:var(--card2);border-color:var(--moss);color:var(--moss);font-weight:600}
+html.red .wchip.on{border-color:var(--acc);color:var(--acc)}
+</style>
  <section id="secDays">
   <h2>Nächste 5 Tage</h2>
+  <p class="hint" style="margin-bottom:6px">Bevorzugte Windrichtung im Revier (woher der Wind kommen soll) – fließt in den Score ein:</p>
+  <div class="wprefs" id="wprefs"></div>
   <div class="days" id="days"><div class="skel">Lade Vorhersage …</div></div>
  </section>
 
@@ -117,7 +126,11 @@ html.red .s-top{background:#2a0808}html.red .s-ok{background:#220606}html.red .s
 .hrow2.past{opacity:.42}
 .hrow2 .t{color:var(--mut)}
 .hrow2 .wind small,.hrow2 .pr small{color:var(--mut)}
-.sbar{height:7px;border-radius:4px;background:var(--line);position:relative;overflow:hidden}
+.scell{display:flex;align-items:center;gap:8px}
+.scell b{min-width:22px;text-align:right;font-variant-numeric:tabular-nums}
+.c-top{color:var(--good)}.c-ok{color:var(--warn)}.c-low{color:var(--bad)}
+.ic,.ic2{font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif}
+.sbar{display:block;flex:1;height:7px;border-radius:4px;background:var(--line);position:relative;overflow:hidden}
 .sbar i{position:absolute;inset:0;right:auto;border-radius:4px;background:var(--moss)}
 .hhead{display:grid;grid-template-columns:52px 34px 1fr 86px 70px 56px;gap:6px;padding:6px 10px;font-size:11.5px;letter-spacing:.06em;color:var(--mut);text-transform:uppercase}
 @media(max-width:430px){.hrow2,.hhead{grid-template-columns:46px 30px 1fr 80px 62px 48px;font-size:13px}}
@@ -152,6 +165,25 @@ dialog .close{background:var(--card);border:1px solid var(--line);border-radius:
   <div class="windows" id="windows"></div>
   <button class="allics" id="allIcs">📅 Alle Fenster in den Kalender (.ics)</button>
   <p class="hint" style="margin-top:8px">Die .ics-Datei öffnet sich direkt in deiner Kalender-App.</p>
+<style>.explain{margin-top:14px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px 14px;font-size:14px;color:var(--mut)}
+.explain summary{cursor:pointer;padding:9px 0;color:var(--ink);font-weight:600}
+.explain td{padding:3px 10px 3px 0;vertical-align:top}
+.explain b{color:var(--acc)}</style>
+  <details class="explain">
+   <summary>ⓘ Wie entsteht der Jagd-Score?</summary>
+   <p>Jede Stunde bekommt 0–100 Punkte aus sechs Zutaten plus Boni:</p>
+   <table>
+    <tr><td><b>bis 25</b></td><td>Windstärke – ideal ≤ 5 km/h, ab ~28 km/h null; starke Böen geben Abzug</td></tr>
+    <tr><td><b>bis 30</b></td><td>Dämmerungsnähe – Kernzeit von bürgerl. Morgendämmerung bis ~1,5 h nach Sonnenaufgang bzw. ~1,5 h vor Sonnenuntergang bis Ende der Abenddämmerung</td></tr>
+    <tr><td><b>bis 20</b></td><td>Niederschlag – trocken voll, leichter Regen wenig, starker Regen null</td></tr>
+    <tr><td><b>bis 10</b></td><td>Temperatur – ideal etwa −4 bis +12 °C (Wildaktivität)</td></tr>
+    <tr><td><b>bis 10</b></td><td>Luftdrucktrend – stabil/steigend gut, stark fallend schlecht</td></tr>
+    <tr><td><b>bis 5</b></td><td>Bewölkung – klarer Himmel leicht bevorzugt</td></tr>
+    <tr><td><b>+8/−6</b></td><td>Windrichtung – passt sie zu deiner Revier-Einstellung oben: Bonus; Nachbarsektor +3; sonst Abzug</td></tr>
+    <tr><td><b>+7</b></td><td>Mondlicht-Bonus nachts bei ≥ 60 % beleuchtetem Mond und wenig Wolken (Sauen)</td></tr>
+   </table>
+   <p style="margin-top:6px"><b>Jagdfenster</b> = zusammenhängende künftige Stunden mit Score ≥ 58. Davon zeigen wir die 6 stärksten (nach Spitzenwert), chronologisch sortiert; „Morgen-/Abendansitz“ richtet sich nach der Lage zu Sonnenauf- bzw. -untergang.</p>
+  </details>
  </section>
  <dialog id="icsDlg">
   <h3>Kalenderdatei</h3>
@@ -471,8 +503,27 @@ const $=id=>document.getElementById(id);
 const els={q:$("q"),results:$("results"),days:$("days"),hours:$("hours"),windows:$("windows")};
 let state={loc:null,wx:null,selDay:0,hoursAbs:[],dayData:[],wins:[],map:null,marker:null,windMk:null};
 const store={get(k){try{return JSON.parse(localStorage.getItem("jw_"+k));}catch(_){return null;}},set(k,v){try{localStorage.setItem("jw_"+k,JSON.stringify(v));}catch(_){ }}};
-const WMO={0:["☀️","klar"],1:["🌤️","heiter"],2:["⛅","wolkig"],3:["☁️","bedeckt"],45:["🌫️","Nebel"],48:["🌫️","Raureifnebel"],51:["🌦️","Niesel"],53:["🌦️","Niesel"],55:["🌧️","Niesel"],56:["🌧️","gefr. Niesel"],57:["🌧️","gefr. Niesel"],61:["🌧️","Regen"],63:["🌧️","Regen"],65:["🌧️","starker Regen"],66:["🌧️","Eisregen"],67:["🌧️","Eisregen"],71:["🌨️","Schnee"],73:["🌨️","Schnee"],75:["❄️","starker Schnee"],77:["🌨️","Schneegriesel"],80:["🌦️","Schauer"],81:["🌧️","Schauer"],82:["⛈️","starke Schauer"],85:["🌨️","Schneeschauer"],86:["🌨️","Schneeschauer"],95:["⛈️","Gewitter"],96:["⛈️","Gewitter/Hagel"],99:["⛈️","Gewitter/Hagel"]};
-const wmo=c=>WMO[c]||["🌡️",""];
+const WMO={0:["☀️","klar"],1:["⛅","heiter"],2:["⛅","wolkig"],3:["☁️","bedeckt"],45:["🌫","Nebel"],48:["🌫","Raureifnebel"],51:["🌧","Niesel"],53:["🌧","Niesel"],55:["🌧","Niesel"],56:["🌧","gefr. Niesel"],57:["🌧","gefr. Niesel"],61:["🌧","Regen"],63:["🌧","Regen"],65:["🌧","starker Regen"],66:["🌧","Eisregen"],67:["🌧","Eisregen"],71:["❄️","Schnee"],73:["❄️","Schnee"],75:["❄️","starker Schnee"],77:["❄️","Schneegriesel"],80:["🌧","Schauer"],81:["🌧","Schauer"],82:["⛈","starke Schauer"],85:["❄️","Schneeschauer"],86:["❄️","Schneeschauer"],95:["⛈","Gewitter"],96:["⛈","Gewitter/Hagel"],99:["⛈","Gewitter/Hagel"]};
+const wmo=c=>WMO[c]||["•",""];
+const hourIcon=h=>(!h.day&&h.code<=1)?"🌙":(!h.day&&h.code===2?"☁️":wmo(h.code)[0]);
+/* Bevorzugte Windrichtung (Sektoren: 0=N,1=NO,2=O,3=SO,4=S,5=SW,6=W,7=NW) */
+const SECT=["N","NO","O","SO","S","SW","W","NW"];
+let wprefs=store.get("wdirs"); if(!Array.isArray(wprefs))wprefs=[5,6,7]; // Standard: SW, W, NW
+function windPrefAdj(wdir){
+ if(!wprefs.length)return 0;
+ const s=Math.round(wdir/45)%8;
+ if(wprefs.includes(s))return 8;
+ if(wprefs.includes((s+1)%8)||wprefs.includes((s+7)%8))return 3;
+ return -6;
+}
+function renderWprefs(){
+ const box=$("wprefs");box.innerHTML="";
+ SECT.forEach((n,i)=>{
+  const b=document.createElement("button");b.className="wchip"+(wprefs.includes(i)?" on":"");b.textContent=n;
+  b.onclick=()=>{wprefs=wprefs.includes(i)?wprefs.filter(x=>x!==i):[...wprefs,i];store.set("wdirs",wprefs);renderWprefs();if(state.wx){buildModel();renderAll();}};
+  box.appendChild(b);
+ });
+}
 const DIRS=["N","NNO","NO","ONO","O","OSO","SO","SSO","S","SSW","SW","WSW","W","WNW","NW","NNW"];
 const dirTxt=d=>DIRS[Math.round(d/22.5)%16];
 const WD=["So","Mo","Di","Mi","Do","Fr","Sa"];
@@ -592,7 +643,7 @@ function score(h,d){
  let pt=h.ptrend>=-0.3?10:(h.ptrend>-1.2?6:2);
  let tw=twilightFactor(h,d)*30;
  let cl=5-(h.cloud/100)*3;
- let s=wind+pr+t+pt+tw+cl;
+ let s=wind+pr+t+pt+tw+cl+windPrefAdj(h.wdir);
  if(!h.day&&d.moon.pct>=60&&h.cloud<55)s+=7; // Mondlicht: Nachtansitz Sauen
  return Math.round(clamp(s,0,100));
 }
@@ -621,7 +672,9 @@ function computeWindows(){
   else if(d.sunset&&Math.abs(+end-+d.sunset)<3.5*3600000)kind="Abendansitz";
   else if(!w.hs[0].day)kind="Nachtansitz"+(d.moon.pct>=60?" (Mondlicht)":"");
   const dry=w.hs.every(h=>h.precip<=0.2&&h.pprob<60);
-  const why=[Math.round(avgW)+" km/h aus "+dirTxt(dirs),dry?"trocken":"etwas Niederschlag möglich",Math.round(w.hs[0].temp)+"°C",d.moon.emoji+" "+d.moon.pct+" %"].join(" · ");
+  const wAdj=windPrefAdj(dirs);
+  const wTag=wprefs.length?(wAdj>0?"Wind passt ✓":(wAdj<0?"Wind ungünstig":"Wind neutral")):null;
+  const why=[Math.round(avgW)+" km/h aus "+dirTxt(dirs),wTag,dry?"trocken":"etwas Niederschlag möglich",Math.round(w.hs[0].temp)+"°C",d.moon.emoji+" "+d.moon.pct+" %"].filter(Boolean).join(" · ");
   return{start,end,peak,kind,why,d};
  });
  wins.sort((a,b)=>b.peak-a.peak);
@@ -684,11 +737,12 @@ function renderHours(){
   "<span class='chip'>"+d.moon.emoji+" "+esc(d.moon.name)+" <b>"+d.moon.pct+" %</b> · Aufg. <b>"+hm(d.moonrise)+"</b> · Unterg. <b>"+hm(d.moonset)+"</b></span>";
  els.hours.innerHTML="";
  d.hours.forEach(h=>{
-  const [ic]=wmo(h.code);const past=h.loc<state.nowLoc&&state.selDay===0;
+  const ic=hourIcon(h);const past=h.loc<state.nowLoc&&state.selDay===0;
   const tw=twilightFactor(h,d)>0.55;
+  const cc=h.score>=70?"c-top":(h.score>=50?"c-ok":"c-low");
   const row=document.createElement("div");row.className="hrow2"+(tw?" dusk":"")+(past?" past":"");
-  row.innerHTML="<span class='t'>"+pad(h.loc.getUTCHours())+":00</span><span>"+ic+"</span>"+
-  "<span><span class='sbar'><i style='width:"+h.score+"%'></i></span></span>"+
+  row.innerHTML="<span class='t'>"+pad(h.loc.getUTCHours())+":00</span><span class='ic2'>"+ic+"</span>"+
+  "<span class='scell'><b class='"+cc+"'>"+h.score+"</b><span class='sbar'><i style='width:"+h.score+"%'></i></span></span>"+
   "<span class='wind'>"+Math.round(h.wind)+"<small>/"+Math.round(h.gust)+"</small> <span class='arrow' style='display:inline-block;transform:rotate("+(h.wdir+180)+"deg)'>↑</span><small>"+dirTxt(h.wdir)+"</small></span>"+
   "<span class='pr'>"+(h.precip>0?h.precip.toFixed(1)+"<small> mm</small>":"–")+"<small> "+h.pprob+"%</small></span>"+
   "<span>"+Math.round(h.temp)+"°</span>";
@@ -777,6 +831,7 @@ $("dim").oninput=e=>{$("dimmer").style.opacity=e.target.value/100;};
 
 /* ===================== Start ===================== */
 (function init(){
+ renderWprefs();
  if(store.get("red"))setRed(true);
  const saved=store.get("loc");
  state.nowLoc=toLoc(new Date());
