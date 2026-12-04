@@ -109,7 +109,7 @@ html.red .s-top{background:#2a0808}html.red .s-ok{background:#220606}html.red .s
 html.red .wchip.on{border-color:var(--acc);color:var(--acc)}
 </style>
  <section id="secDays">
-  <h2>Nächste 5 Tage</h2>
+  <h2>Nächste 7 Tage</h2>
   <p class="hint" style="margin-bottom:6px">Zielwild &amp; Jagdart – bestimmt erlaubte Zeiten und Gewichtung:</p>
   <div class="wprefs" id="targets" style="margin-bottom:8px"></div>
   <div class="wprefs" id="modes" style="margin-bottom:10px"></div>
@@ -168,8 +168,22 @@ dialog textarea{width:100%;height:180px;background:var(--bg);color:var(--ink);bo
 dialog .ics{background:var(--acc);color:#1a1205;border:0;border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer;margin-right:8px}
 dialog .close{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer}
 </style>
+<style>
+.travel{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.travel label{display:flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 11px;font-size:13.5px;color:var(--mut)}
+.travel input{width:52px;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:4px 6px;text-align:right;font-variant-numeric:tabular-nums}
+.provb,.confb{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11.5px;font-weight:600;vertical-align:2px;margin-left:4px}
+.provb{border:1px solid var(--warn);color:var(--warn)}
+.confb{border:1px solid var(--moss);color:var(--moss)}
+.depx{color:var(--acc);font-weight:600}
+</style>
  <section id="secWin" hidden>
   <h2>Beste Jagdfenster</h2>
+  <div class="travel">
+   <label>Anfahrt <input id="tDrive" type="number" min="0" max="180" step="5"> min</label>
+   <label>Fußweg <input id="tWalk" type="number" min="0" max="120" step="5"> min</label>
+   <label>Puffer <input id="tBuf" type="number" min="0" max="60" step="5"> min</label>
+  </div>
   <div class="windows" id="windows"></div>
   <button class="allics" id="allIcs">📅 Alle Fenster in den Kalender (.ics)</button>
   <p class="hint" style="margin-top:8px">Die .ics-Datei öffnet sich direkt in deiner Kalender-App.</p>
@@ -194,7 +208,7 @@ dialog .close{background:var(--card);border:1px solid var(--line);border-radius:
     <tr><td><b>+8/−6</b></td><td>Windrichtung – passt sie zu deiner Revier-Einstellung oben: Bonus; Nachbarsektor +3; sonst Abzug</td></tr>
     <tr><td><b>+7</b></td><td>Mondlicht-Bonus nachts bei ≥ 60 % beleuchtetem Mond und wenig Wolken (Sauen)</td></tr>
    </table>
-   <p style="margin-top:6px"><b>Jagdfenster</b> = zusammenhängende künftige Stunden mit Score ≥ 58. Davon zeigen wir die 6 stärksten (nach Spitzenwert), chronologisch sortiert; „Morgen-/Abendansitz“ richtet sich nach der Lage zu Sonnenauf- bzw. -untergang.</p>
+   <p style="margin-top:6px"><b>Jagdfenster</b> = mindestens 2 zusammenhängende künftige Stunden mit Score ≥ 58. Davon zeigen wir die 6 stärksten (nach Spitzenwert), chronologisch sortiert; „Morgen-/Abendansitz“ richtet sich nach der Lage zu Sonnenauf- bzw. -untergang. Fenster über 48 h im Voraus gelten als <b>vorgemerkt</b> (Prognose unsicher), nähere als <b>bestätigt</b>. Die <b>Abfahrtszeit</b> = Fensterbeginn − (Anfahrt + Fußweg + Puffer); der Kalendereintrag beginnt zur Abfahrt, Erinnerung 30 min davor.</p>
    <p style="margin-top:6px"><b>Zielwild &amp; erlaubte Zeit</b> (§ 19 Abs. 1 Nr. 4 BJagdG): Schalen- und Federwild nur von 1,5 h vor Sonnenaufgang bis 1,5 h nach Sonnenuntergang – Stunden außerhalb werden ausgegraut und nie als Fenster vorgeschlagen. Schwarz- und Raubwild: Nachtjagd erlaubt, gute Nachtstunden (Mond, Schnee) zählen voll. Bei „Alle“ werden Nachtfenster mit „nachts nur Schwarz-/Raubwild“ markiert. Landesrechtliche Ausnahmen möglich – ohne Gewähr.</p>
   </details>
  </section>
@@ -561,6 +575,15 @@ function renderTargets(){
   m.appendChild(b);
  });
 }
+/* Abfahrtszeit: Anfahrt + Fußweg + Puffer (Minuten) */
+let TRAVEL=store.get("travel");if(!TRAVEL||typeof TRAVEL!=="object")TRAVEL={d:0,w:0,b:15};
+const travelMin=()=>(+TRAVEL.d||0)+(+TRAVEL.w||0)+(+TRAVEL.b||0);
+function initTravel(){
+ [["tDrive","d"],["tWalk","w"],["tBuf","b"]].forEach(([id,k])=>{
+  const el=$(id);el.value=TRAVEL[k];
+  el.oninput=()=>{TRAVEL[k]=Math.max(0,+el.value||0);store.set("travel",TRAVEL);if(state.wx)renderWindows();};
+ });
+}
 function renderModes(){
  const m=$("modes");m.innerHTML="";
  [["ansitz","Ansitz"],["pirsch","Pirsch"]].forEach(([k,l])=>{
@@ -642,7 +665,7 @@ async function loadWeather(){
  const url="https://api.open-meteo.com/v1/forecast?latitude="+lat+"&longitude="+lon+
  "&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,cloud_cover,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day,visibility,snow_depth"+
  "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant"+
- "&timezone=auto&forecast_days=6";
+ "&timezone=auto&forecast_days=8";
  try{
   const r=await fetch(url);state.wx=await r.json();OFF=state.wx.utc_offset_seconds||0;
   buildModel();renderAll();
@@ -662,7 +685,7 @@ function buildModel(){
    code:H.weather_code[i],cloud:H.cloud_cover[i]??50,press:H.surface_pressure[i],wind:H.wind_speed_10m[i],wdir:H.wind_direction_10m[i],gust:H.wind_gusts_10m[i]??H.wind_speed_10m[i],day:H.is_day[i],vis:(H.visibility&&H.visibility[i]!=null)?H.visibility[i]:null,snow:(H.snow_depth&&H.snow_depth[i]!=null)?H.snow_depth[i]:0};
  });
  // Tage (max 5)
- state.dayData=D.time.slice(0,5).map((dt,di)=>{
+ state.dayData=D.time.slice(0,7).map((dt,di)=>{
   const dloc=new Date(dt+"T00:00:00Z");
   const st=sunTimes(toAbs(new Date(+dloc+12*3600000)),state.loc.lat,state.loc.lon);
   const mt=moonTimes(toAbs(dloc),state.loc.lat,state.loc.lon);
@@ -744,7 +767,7 @@ function computeWindows(){
   });
   if(run)cand.push(run);
  });
- const wins=cand.filter(w=>w.hs.length>=1).map(w=>{
+ const wins=cand.filter(w=>w.hs.length>=2).map(w=>{ // Mindestdauer: 2 zusammenhängende Stunden
   const peak=Math.max(...w.hs.map(h=>h.score));
   const avgW=w.hs.reduce((a,h)=>a+h.wind,0)/w.hs.length;
   const dirs=w.hs[Math.floor(w.hs.length/2)].wdir;
@@ -761,7 +784,8 @@ function computeWindows(){
   const quiet=(MODE==="pirsch"&&w.hs.some(h=>h.wet12>=0.5&&h.precip<=0.2))?"leiser Boden ✓":null;
   const nTag=(TARGET==="alle"&&w.hs.some(h=>!h.dayLegal))?"⚖ nachts nur Schwarz-/Raubwild":null;
   const why=[Math.round(avgW)+" km/h aus "+dirTxt(dirs),wTag,nTag,dry?"trocken":"etwas Niederschlag möglich",foggy,snowMoon,quiet,Math.round(w.hs[0].temp)+"°C",d.moon.emoji+" "+d.moon.pct+" %"].filter(Boolean).join(" · ");
-  return{start,end,peak,kind,why,d};
+  const prov=(+start-+state.nowLoc)>172800000; // > 48 h: Prognose noch unsicher
+  return{start,end,peak,kind,why,d,prov};
  });
  wins.sort((a,b)=>b.peak-a.peak);
  state.wins=wins.slice(0,6).sort((a,b)=>+a.start-+b.start);
@@ -772,12 +796,13 @@ function buildIcs(wins){
  const L=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Jagdwetter//DE","CALSCALE:GREGORIAN"];
  const now=new Date(),dts=now.toISOString().replace(/[-:]/g,"").slice(0,15)+"Z";
  wins.forEach((w,i)=>{
+  const dep=new Date(+w.start-travelMin()*60000);
   L.push("BEGIN:VEVENT","UID:jagd-"+(+w.start)+"-"+i+"@jagdwetter","DTSTAMP:"+dts,
-  "DTSTART:"+icsStamp(w.start),"DTEND:"+icsStamp(w.end),
-  "SUMMARY:🎯 "+w.kind+(TARGET==="alle"?"":" "+TLABEL[TARGET])+" – Score "+w.peak+" ("+state.loc.name+")",
-  "DESCRIPTION:"+w.why.replace(/,/g,"\\,")+"\\nJagdwetter-Prognose – vor dem Ansitz aktuelle Lage prüfen.",
+  "DTSTART:"+icsStamp(dep),"DTEND:"+icsStamp(w.end),
+  "SUMMARY:🎯 "+(w.prov?"[vorgemerkt] ":"")+w.kind+(TARGET==="alle"?"":" "+TLABEL[TARGET])+" – Score "+w.peak+" ("+state.loc.name+")",
+  "DESCRIPTION:Abfahrt "+hm(dep)+" · Ansitz "+hm(w.start)+"–"+hm(w.end)+(w.prov?" · Prognose >48 h\\, vor dem Ansitz prüfen":"")+"\\n"+w.why.replace(/,/g,"\\,")+"\\nJagdwetter-Prognose – vor dem Ansitz aktuelle Lage prüfen.",
   "LOCATION:"+String(state.loc.name).replace(/,/g,"\\,"),
-  "BEGIN:VALARM","TRIGGER:-PT90M","ACTION:DISPLAY","DESCRIPTION:Jagdfenster in 90 Minuten","END:VALARM","END:VEVENT");
+  "BEGIN:VALARM","TRIGGER:-PT30M","ACTION:DISPLAY","DESCRIPTION:Abfahrt in 30 Minuten","END:VALARM","END:VEVENT");
  });
  L.push("END:VCALENDAR");return L.join("\r\n");
 }
@@ -844,13 +869,15 @@ function renderHours(){
 function renderWindows(){
  $("secWin").hidden=false;els.windows.innerHTML="";
  document.querySelector("#secWin h2").textContent="Beste Jagdfenster"+(TARGET==="alle"?"":" – "+TLABEL[TARGET]);
- if(!state.wins.length){els.windows.innerHTML="<p class='hint'>In den nächsten Tagen kein Top-Fenster (Score ≥ 58). Schau in die Stundenansicht für die relativ besten Zeiten.</p>";$("allIcs").style.display="none";return;}
+ if(!state.wins.length){els.windows.innerHTML="<p class='hint'>In den nächsten Tagen kein Top-Fenster (Score ≥ 58 über mind. 2 Stunden). Schau in die Stundenansicht für die relativ besten Zeiten.</p>";$("allIcs").style.display="none";return;}
  $("allIcs").style.display="block";
  state.wins.forEach(w=>{
   const div=document.createElement("div");div.className="win"+(w.peak<70?" mid":"");
   const ds=WD[w.start.getUTCDay()]+" "+pad(w.start.getUTCDate())+"."+pad(w.start.getUTCMonth()+1)+".";
+  const dep=new Date(+w.start-travelMin()*60000);
   div.innerHTML="<div class='sc'>"+w.peak+"<small>SCORE</small></div>"+
-  "<div class='wt'><b>"+ds+" · "+hm(w.start)+"–"+hm(w.end)+" · "+esc(w.kind)+"</b><div class='why'>"+esc(w.why)+"</div></div>";
+  "<div class='wt'><b>"+ds+" · "+hm(w.start)+"–"+hm(w.end)+" · "+esc(w.kind)+"</b><span class='"+(w.prov?"provb":"confb")+"'>"+(w.prov?"vorgemerkt":"bestätigt")+"</span>"+
+  "<div class='why'><span class='depx'>Abfahrt "+hm(dep)+"</span> · "+esc(w.why)+"</div></div>";
   const btn=document.createElement("button");btn.className="ics";btn.textContent="📅 .ics";
   btn.onclick=()=>downloadIcs([w],"jagdfenster-"+w.start.toISOString().slice(0,10)+".ics");
   div.appendChild(btn);els.windows.appendChild(div);
@@ -923,7 +950,7 @@ $("dim").oninput=e=>{$("dimmer").style.opacity=e.target.value/100;};
 
 /* ===================== Start ===================== */
 (function init(){
- renderTargets();renderModes();renderWprefs();
+ renderTargets();renderModes();renderWprefs();initTravel();
  if(store.get("red"))setRed(true);
  const saved=store.get("loc");
  state.nowLoc=toLoc(new Date());
