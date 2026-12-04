@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0b0f0c">
+<title>Jagdwetter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+/* Plan: dunkle Outdoor-App; Moos/Bernstein-Akzente; Rotlichtmodus via .red auf <html> */
+:root{
+ --bg:#0b0f0c; --card:#131a15; --card2:#1a231c; --line:#263128;
+ --ink:#e9ede7; --mut:#9aa89b; --acc:#d9a441; --moss:#8fb573;
+ --good:#7fc95e; --bad:#e05d4b; --warn:#e0b14b;
+ color-scheme:dark;
+}
+html.red{
+ --bg:#000; --card:#160303; --card2:#1e0505; --line:#3a0a0a;
+ --ink:#ff5040; --mut:#a32e24; --acc:#ff5040; --moss:#d63a2c;
+ --good:#ff7a60; --bad:#7a1710; --warn:#e04634;
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font:400 16px/1.45 Barlow,system-ui,sans-serif;min-height:100%;padding-bottom:40px}
+h1,h2,h3{font-family:'Barlow Condensed',Barlow,sans-serif;text-wrap:balance}
+button,input,select{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{position:sticky;top:0;z-index:1200;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 16px 12px}
+.hrow{display:flex;align-items:center;gap:10px;max-width:860px;margin:0 auto}
+.logo{font-family:'Barlow Condensed';font-weight:700;font-size:24px;letter-spacing:.06em;color:var(--acc);white-space:nowrap}
+.logo small{display:block;font:500 10px/1 Barlow;letter-spacing:.18em;color:var(--mut)}
+.searchwrap{position:relative;flex:1;min-width:0}
+.searchwrap input{width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;outline:none}
+.searchwrap input:focus{border-color:var(--acc)}
+.results{position:absolute;left:0;right:0;top:calc(100% + 6px);background:var(--card2);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:none;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.results button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 12px;cursor:pointer}
+.results button:last-child{border-bottom:0}
+.results button:hover,.results button:focus{background:var(--card)}
+.results .sub{color:var(--mut);font-size:13px}
+.icobtn{background:var(--card);border:1px solid var(--line);border-radius:10px;min-width:44px;height:44px;cursor:pointer;font-size:19px;display:flex;align-items:center;justify-content:center}
+.icobtn:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+#redBtn.on{background:#2a0606;border-color:#7a1710;color:#ff5040}
+.redbar{display:none;max-width:860px;margin:8px auto 0;align-items:center;gap:10px;font-size:13px;color:var(--mut)}
+html.red .redbar{display:flex}
+.redbar input[type=range]{flex:1;accent-color:var(--acc)}
+#dimmer{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:3000}
+</style>
+<header>
+ <div class="hrow">
+  <div class="logo">JAGDWETTER<small>ANSITZ · WIND · MOND</small></div>
+  <div class="searchwrap">
+   <input id="q" type="search" placeholder="Ort suchen … z. B. Eutin" autocomplete="off" aria-label="Ortssuche">
+   <div class="results" id="results" role="listbox"></div>
+  </div>
+  <button class="icobtn" id="geoBtn" title="Mein Standort" aria-label="Mein Standort">⌖</button>
+  <button class="icobtn" id="redBtn" title="Rotlichtmodus" aria-label="Rotlichtmodus">◉</button>
+ </div>
+ <div class="redbar"><span>ROTLICHT</span><input type="range" id="dim" min="0" max="70" value="0" aria-label="Abdunkeln"><span>dunkler</span></div>
+</header>
+<div id="dimmer"></div>
+
+<style>
+main{max-width:860px;margin:0 auto;padding:0 16px}
+.locbar{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 12px;padding:16px 0 4px}
+.locbar h1{font-size:30px;line-height:1.05}
+.badge{background:var(--card2);border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:13px;color:var(--mut)}
+.badge b{color:var(--moss)}
+#banner{display:none;background:var(--card2);border:1px solid var(--warn);border-radius:12px;padding:12px 14px;margin:12px 0;font-size:14px}
+section{margin-top:22px}
+section>h2{font-size:20px;letter-spacing:.04em;color:var(--mut);text-transform:uppercase;margin-bottom:10px;border-bottom:1px solid var(--line);padding-bottom:6px}
+.hint{color:var(--mut);font-size:13px}
+.skel{color:var(--mut);padding:20px 0}
+</style>
+<main>
+ <div class="locbar">
+  <h1 id="locName">Ort wählen …</h1>
+  <span class="badge" id="locLand" hidden></span>
+  <span class="badge" id="locCoord" hidden></span>
+ </div>
+ <div id="banner"></div>
+
+<style>
+.days{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}
+.day{scroll-snap-align:start;min-width:138px;flex:1;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;cursor:pointer;text-align:left}
+.day.sel{border-color:var(--acc);background:var(--card2)}
+.day .dn{font-family:'Barlow Condensed';font-weight:600;font-size:17px}
+.day .ic{font-size:26px;margin:2px 0}
+.day .tt{font-weight:600;font-variant-numeric:tabular-nums}
+.day .tt small{color:var(--mut);font-weight:400}
+.day .row{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);margin-top:2px;font-variant-numeric:tabular-nums}
+.scorepill{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12.5px;font-weight:600;margin-top:7px}
+.s-top{background:rgba(127,201,94,.16);color:var(--good)}
+.s-ok{background:rgba(217,164,65,.16);color:var(--warn)}
+.s-low{background:rgba(224,93,75,.14);color:var(--bad)}
+html.red .s-top{background:#2a0808}html.red .s-ok{background:#220606}html.red .s-low{background:#190404}
+.arrow{display:inline-block;transform:rotate(0deg)}
+</style>
+ <section id="secDays">
+  <h2>Nächste 5 Tage</h2>
+  <div class="days" id="days"><div class="skel">Lade Vorhersage …</div></div>
+ </section>
+
+<style>
+.suninfo{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.suninfo .chip{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 11px;font-size:13.5px;font-variant-numeric:tabular-nums}
+.suninfo .chip b{color:var(--acc);font-weight:600}
+.hours{border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.hrow2{display:grid;grid-template-columns:52px 34px 1fr 86px 70px 56px;align-items:center;gap:6px;padding:7px 10px;border-bottom:1px solid var(--line);font-size:14px;font-variant-numeric:tabular-nums}
+.hrow2:last-child{border-bottom:0}
+.hrow2.dusk{background:var(--card2)}
+.hrow2.past{opacity:.42}
+.hrow2 .t{color:var(--mut)}
+.hrow2 .wind small,.hrow2 .pr small{color:var(--mut)}
+.sbar{height:7px;border-radius:4px;background:var(--line);position:relative;overflow:hidden}
+.sbar i{position:absolute;inset:0;right:auto;border-radius:4px;background:var(--moss)}
+.hhead{display:grid;grid-template-columns:52px 34px 1fr 86px 70px 56px;gap:6px;padding:6px 10px;font-size:11.5px;letter-spacing:.06em;color:var(--mut);text-transform:uppercase}
+@media(max-width:430px){.hrow2,.hhead{grid-template-columns:46px 30px 1fr 80px 62px 48px;font-size:13px}}
+</style>
+ <section id="secHours" hidden>
+  <h2 id="hoursTitle">Stunden</h2>
+  <div class="suninfo" id="suninfo"></div>
+  <div class="hhead"><span>Zeit</span><span></span><span>Score</span><span>Wind</span><span>Regen</span><span>Temp</span></div>
+  <div class="hours" id="hours"></div>
+ </section>
+
+<style>
+.windows{display:grid;gap:10px}
+.win{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.win .sc{font-family:'Barlow Condensed';font-weight:700;font-size:30px;min-width:52px;text-align:center;color:var(--good)}
+.win .sc small{display:block;font:500 10px/1 Barlow;letter-spacing:.1em;color:var(--mut)}
+.win.mid .sc{color:var(--warn)}
+.win .wt{flex:1;min-width:0}
+.win .wt b{font-size:16.5px}
+.win .wt .why{color:var(--mut);font-size:13.5px;margin-top:2px}
+.win .ics{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:9px 12px;cursor:pointer;white-space:nowrap;font-weight:600;font-size:14px}
+.allics{margin-top:10px;width:100%;background:var(--acc);color:#1a1205;border:0;border-radius:12px;padding:12px;font-weight:700;cursor:pointer;font-size:15px}
+html.red .allics{background:#7a1710;color:#ffb3a8}
+dialog{background:var(--card2);color:var(--ink);border:1px solid var(--line);border-radius:14px;max-width:560px;width:92vw;padding:16px}
+dialog::backdrop{background:rgba(0,0,0,.65)}
+dialog textarea{width:100%;height:180px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;font:12px/1.4 ui-monospace,monospace;margin:10px 0}
+dialog .ics{background:var(--acc);color:#1a1205;border:0;border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer;margin-right:8px}
+dialog .close{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer}
+</style>
+ <section id="secWin" hidden>
+  <h2>Beste Jagdfenster</h2>
+  <div class="windows" id="windows"></div>
+  <button class="allics" id="allIcs">📅 Alle Fenster in den Kalender (.ics)</button>
+  <p class="hint" style="margin-top:8px">Die .ics-Datei öffnet sich direkt in deiner Kalender-App.</p>
+ </section>
+ <dialog id="icsDlg">
+  <h3>Kalenderdatei</h3>
+  <p class="hint">Der direkte Download ist hier blockiert. Kopiere den Text und speichere ihn als <b>jagd.ics</b> – oder öffne die App im Browser.</p>
+  <textarea id="icsText" readonly></textarea>
+  <button class="ics" id="icsCopy">Kopieren</button><button class="close" id="icsClose">Schließen</button>
+ </dialog>
+
+<style>
+#map{height:340px;border-radius:14px;border:1px solid var(--line);background:var(--card)}
+html.red .leaflet-tile{filter:grayscale(1) brightness(.4) sepia(1) saturate(6) hue-rotate(-48deg)}
+html.red .leaflet-control-attribution{background:#000;color:#7a1710}
+.windArrow{display:flex;flex-direction:column;align-items:center;pointer-events:none}
+.windArrow .a{font-size:46px;line-height:1;color:var(--acc);text-shadow:0 0 6px #000;transform-origin:50% 50%}
+.windArrow .l{background:rgba(0,0,0,.72);border-radius:7px;padding:2px 8px;font:600 12.5px Barlow;color:#fff;white-space:nowrap;margin-top:2px}
+html.red .windArrow .a{color:#ff5040}
+html.red .windArrow .l{color:#ff5040}
+.mapnote{margin-top:8px}
+</style>
+ <section id="secMap" hidden>
+  <h2>Karte &amp; Wind</h2>
+  <div id="map"></div>
+  <p class="hint mapnote" id="mapnote"></p>
+ </section>
+
+<style>
+.jzhead{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px;align-items:center}
+.jzhead select{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 10px;flex:1;min-width:180px}
+.jzhead label{display:flex;align-items:center;gap:7px;font-size:14px;color:var(--mut);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 12px;cursor:pointer}
+.jzhead input[type=checkbox]{accent-color:var(--acc);width:17px;height:17px}
+.jzgroup h3{font-size:17px;color:var(--acc);margin:16px 0 6px;letter-spacing:.04em}
+.jzrow{display:flex;align-items:baseline;gap:10px;padding:7px 4px;border-bottom:1px solid var(--line);font-size:14.5px}
+.jzrow:last-child{border-bottom:0}
+.dot{width:9px;height:9px;border-radius:50%;flex:none;align-self:center}
+.dot.open{background:var(--good);box-shadow:0 0 7px var(--good)}
+.dot.closed{background:var(--line)}
+.jzrow .nm{flex:1;min-width:0}
+.jzrow .pd{color:var(--mut);font-variant-numeric:tabular-nums;text-align:right;font-size:13.5px}
+.jzrow.closed-row .nm{color:var(--mut)}
+.jznote{margin-top:14px;font-size:13px;color:var(--mut);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.jznote b{color:var(--warn)}
+</style>
+ <section id="secJz">
+  <h2>Jagdzeiten <span id="jzLandTitle" style="color:var(--acc)"></span></h2>
+  <div class="jzhead">
+   <select id="jzLand" aria-label="Bundesland"></select>
+   <label><input type="checkbox" id="jzOnly" checked> nur aktuell jagdbar</label>
+  </div>
+  <div id="jzList"></div>
+  <div class="jznote" id="jzNote"></div>
+ </section>
+
+<style>
+footer{max-width:860px;margin:34px auto 0;padding:0 16px;color:var(--mut);font-size:12.5px;line-height:1.55}
+footer a{color:var(--mut)}
+</style>
+</main>
+<footer>
+ <p><b>Ohne Gewähr.</b> Jagd- und Schonzeiten: Orientierungshilfe (Stand der Recherche: Dez. 2026, Quellen: Landesverordnungen, LJV SH, schonzeiten.de). Maßgeblich sind ausschließlich die aktuellen Landesjagdgesetze/-verordnungen. Elterntierschutz nach § 22 Abs. 4 BJagdG, örtliche Einschränkungen (Vogelschutzgebiete, Schadensabwehr-Klauseln, ASP-Restriktionszonen) sowie revierbezogene Regelungen immer beachten.</p>
+ <p style="margin-top:6px">Wetter &amp; Geodaten: open-meteo.com · Karte: © OpenStreetMap-Mitwirkende · Mond/Dämmerung: astronomische Berechnung (Näherung).</p>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script>
+"use strict";
+/* ===================== Jagdzeiten-Daten =====================
+ Kategorien: S=Schalenwild, R=Raub-/übriges Haarwild, F=Federwild
+ Zeitformat: "TT.MM-TT.MM[,TT.MM-TT.MM]" | "GJ" (ganzjährig, §22(4) BJagdG beachten)
+*/
+const JZ = {
+"Schleswig-Holstein":{note:"Quelle: JagdZV SH 2019 (zuletzt geänd. 16.07.2024) / LJV SH. Graugans: 16.–31.01. u. Sep/Okt ggf. nur Schadensabwehr – lokale Regeln prüfen. Nonnengans: nur Vergrämung/Schadensabwehr in bestimmten Kreisen. Fuchs/Kaninchen: ganzjährig außendeichs (Küstenvogelschutz).",list:[
+["S","Rotwild – Hirsche & Alttiere","01.08-31.01"],["S","Rotwild – Kälber","01.08-31.01"],["S","Rotwild – Schmaltiere","01.05-31.05,01.08-31.01"],["S","Rotwild – Schmalspießer","01.05-31.01"],
+["S","Dam-/Sikawild – Hirsche & Alttiere","01.09-31.01"],["S","Dam-/Sikawild – Kälber","01.09-31.01"],["S","Dam-/Sikawild – Schmaltiere","01.05-31.05,01.09-31.01"],["S","Dam-/Sikawild – Schmalspießer","01.05-31.01"],
+["S","Rehwild – Böcke","01.05-31.01"],["S","Rehwild – Schmalrehe","01.05-31.05,01.09-31.01"],["S","Rehwild – Kitze & Ricken","01.09-31.01"],
+["S","Muffelwild","01.08-31.01"],["S","Schwarzwild","GJ"],["S","Gamswild","01.08-15.12"],
+["R","Fuchs","01.07-28.02"],["R","Jungfüchse","GJ"],["R","Dachs","01.08-31.01"],["R","Baummarder","16.10-28.02"],["R","Steinmarder","16.10-28.02"],["R","Iltis","16.10-28.02"],["R","Hermelin","16.10-28.02"],["R","Mauswiesel","16.10-28.02"],
+["R","Marderhund","GJ"],["R","Waschbär","GJ"],["R","Mink","GJ"],["R","Nutria","01.08-28.02"],["R","Feldhase","01.10-31.12"],["R","Wildkaninchen","01.10-31.12"],
+["F","Fasanenhähne","01.10-15.01"],["F","Ringeltaube","01.11-31.01"],["F","Waldschnepfe","16.10-15.01"],["F","Rabenkrähe","01.08-28.02"],["F","Silbermöwe","01.10-10.02"],
+["F","Graugans","16.07-31.01"],["F","Kanadagans","16.07-31.01"],["F","Nilgans","16.07-31.01"],["F","Nonnengans (nur Vergrämung)","01.10-28.02"],
+["F","Stockente","01.09-15.01"],["F","Krickente","01.10-15.01"],["F","Reiherente","01.10-15.01"],["F","Pfeifente","01.10-15.01"],
+["F","Graureiher (Sonderregel)","01.08-31.10"],["F","Kormoran (KormoranVO)","15.08-31.03"]]},
+"Niedersachsen":{note:"Quelle: DVO-NJagdG. Ringeltaube: 20.08.–31.10. u. 21.02.–31.03. nur Alttauben in Trupps zur Schadensabwehr. Gänse in Vogelschutzgebieten verkürzt (Graugans bis 30.11.). Nonnengans stark reglementiert.",list:[
+["S","Rotwild – Hirsche, Alttiere & Kälber","01.08-31.01"],["S","Rotwild – Schmaltiere/-spießer","01.04-15.05,01.08-31.01"],
+["S","Damwild – Hirsche","01.08-31.01"],["S","Damwild – Alttiere & Kälber","01.09-31.01"],["S","Damwild – Schmaltiere/-spießer","01.04-15.05,01.08-31.01"],
+["S","Sikawild – Hirsche","01.08-31.01"],["S","Sikawild – Alttiere & Kälber","01.09-31.01"],["S","Sikawild – Schmaltiere/-spießer","01.08-31.01"],
+["S","Rehwild – Böcke","01.04-31.01"],["S","Rehwild – Schmalrehe","01.04-15.05,01.09-31.01"],["S","Rehwild – Kitze & Ricken","01.09-31.01"],
+["S","Muffelwild","01.08-31.01"],["S","Gamswild","01.08-15.12"],["S","Schwarzwild","GJ"],
+["R","Fuchs","16.06-28.02"],["R","Jungfüchse","GJ"],["R","Dachs","01.08-31.01"],["R","Jungdachse","GJ"],["R","Baummarder","16.10-28.02"],["R","Steinmarder","16.10-28.02"],["R","Iltis","01.08-28.02"],["R","Hermelin","01.08-28.02"],
+["R","Marderhund","01.09-28.02"],["R","Jungmarderhunde","GJ"],["R","Waschbär","16.07-31.03"],["R","Jungwaschbären","GJ"],["R","Mink","01.08-28.02"],["R","Nutria","GJ"],["R","Feldhase","01.10-31.12"],["R","Wildkaninchen","01.10-15.02"],
+["F","Fasan","01.10-15.01"],["F","Rebhuhn","16.09-30.11"],["F","Ringeltaube (mit Auflagen)","20.08-31.03"],["F","Türkentaube","01.11-31.12"],["F","Höckerschwan","01.11-20.02"],
+["F","Graugans","16.07-15.01"],["F","Kanadagans","16.07-15.01"],["F","Nilgans","16.07-15.01"],["F","Nonnengans (reglementiert)","01.08-15.01"],
+["F","Stockente","01.09-15.01"],["F","Krickente","01.10-15.01"],["F","Pfeifente","01.10-15.01"],["F","Waldschnepfe","16.10-31.12"],["F","Blässhuhn","11.09-20.02"],["F","Silbermöwe","01.10-10.02"],
+["F","Rabenkrähe","01.08-20.02"],["F","Elster","01.08-28.02"],["F","Kormoran (NKormoranVO)","21.08-28.02"]]},
+"Hamburg":{note:"Quelle: Hamburger Jagdzeiten-VO. Höckerschwan nur Schadensabwehr in bestimmten Bezirken; Gänse: Zusatzzeiten (Schadensabwehr) im Bezirk Bergedorf.",list:[
+["S","Rotwild – Hirsche & Alttiere","01.08-31.01"],["S","Rotwild – Kälber","01.08-28.02"],["S","Rotwild – Schmaltiere/-spießer","01.06-31.01"],
+["S","Dam-/Sikawild – Hirsche & Alttiere","01.09-31.01"],["S","Dam-/Sikawild – Kälber","01.09-28.02"],["S","Dam-/Sikawild – Schmaltiere/-spießer","01.07-31.01"],
+["S","Rehwild – Böcke","01.05-15.10"],["S","Rehwild – Schmalrehe","01.05-15.06,01.09-31.01"],["S","Rehwild – Kitze & Ricken","01.09-31.01"],
+["S","Muffelwild","01.08-31.01"],["S","Schwarzwild","GJ"],
+["R","Fuchs","GJ"],["R","Dachs","16.09-31.10"],["R","Steinmarder","16.10-28.02"],["R","Marderhund","GJ"],["R","Waschbär","GJ"],["R","Feldhase","01.10-31.12"],["R","Wildkaninchen","GJ"],
+["F","Fasanenhähne","16.10-15.01"],["F","Rebhuhn","01.09-30.11"],["F","Ringeltaube","01.11-20.02"],["F","Höckerschwan (Schadensabwehr)","01.11-31.12"],
+["F","Graugans","01.08-31.08,01.11-15.01"],["F","Kanadagans","01.11-15.01"],["F","Stockente","01.09-15.01"],["F","Reiherente","01.10-15.01"],
+["F","Waldschnepfe","16.10-15.01"],["F","Rabenkrähe","01.08-20.02"]]},
+"Mecklenburg-Vorpommern":{note:"Quelle: JagdZVO M-V. Gänse: Schadensvorbeugung 15.09.–31.10. nur auf bestimmten Kulturen, max. 100 m zur bebauten Fläche. Küstenvogelschutz & Elterntierschutz beachten.",list:[
+["S","Rotwild – Hirsche, Alttiere & Kälber","01.08-31.01"],["S","Rotwild – Schmaltiere/-spießer","16.04-31.01"],
+["S","Damwild – Hirsche, Alttiere & Kälber","01.09-31.01"],["S","Damwild – Schmaltiere/-spießer","16.04-31.01"],
+["S","Sikawild – Hirsche & Alttiere","01.09-31.01"],["S","Sikawild – Kälber","01.09-28.02"],["S","Sikawild – Schmalspießer","01.07-28.02"],["S","Sikawild – Schmaltiere","01.07-31.01"],
+["S","Rehwild – Böcke & Schmalrehe","16.04-31.01"],["S","Rehwild – Kitze & Ricken","01.09-31.01"],
+["S","Muffelwild – Widder & Schafe","01.08-31.01"],["S","Muffelwild – Schmalschafe & Jährlinge","16.04-31.01"],["S","Schwarzwild","GJ"],["S","Gamswild","01.08-15.12"],
+["R","Fuchs","GJ"],["R","Dachs","GJ"],["R","Steinmarder","GJ"],["R","Baummarder","16.10-28.02"],["R","Iltis","01.08-28.02"],["R","Hermelin","16.10-28.02"],
+["R","Marderhund","GJ"],["R","Waschbär","GJ"],["R","Mink","GJ"],["R","Nutria","GJ"],["R","Feldhase","01.10-15.01"],["R","Wildkaninchen","GJ"],
+["F","Fasan","01.10-15.01"],["F","Ringeltaube","01.11-20.02"],["F","Türkentaube","01.11-20.02"],["F","Höckerschwan","01.11-20.02"],
+["F","Graugans","01.08-31.08,01.11-15.01"],["F","Blässgans","01.11-15.01"],["F","Kanadagans","01.11-15.01"],["F","Nilgans","01.08-15.01"],
+["F","Stockente","01.09-15.01"],["F","Krickente","01.10-15.01"],["F","Pfeifente","01.10-15.01"],["F","Spießente","01.10-15.01"],["F","Tafelente","01.10-15.01"],
+["F","Waldschnepfe","16.10-31.12"],["F","Blässhuhn","11.09-20.02"],["F","Möwen (5 Arten)","01.10-10.02"],
+["F","Raben-/Nebelkrähe","01.08-20.02"],["F","Elster","01.08-20.02"],["F","Nandu (ab 2 J.)","01.11-31.03"],["F","Nandu – Jungvögel","GJ"]]},
+"Brandenburg":{note:"Quelle: BbgJagdDV. Gänse: diverse Einschränkungen (Vergrämung/Schadensabwehr) je nach Zeitraum/Kultur. Kormoran über BbgKorV.",list:[
+["S","Rot-/Damwild – Hirsche, Alttiere & Kälber","01.08-31.01"],["S","Rot-/Damwild – Schmaltiere/-spießer","16.04-31.05,01.08-31.01"],
+["S","Sikawild – Hirsche & Alttiere","01.09-31.01"],["S","Sikawild – Kälber","01.09-28.02"],["S","Sikawild – Schmalspießer","01.07-28.02"],["S","Sikawild – Schmaltiere","01.07-31.01"],
+["S","Rehwild – Böcke & Schmalrehe","16.04-31.05,01.08-31.01"],["S","Rehwild – Kitze & Ricken","01.08-31.01"],
+["S","Muffelwild – Widder, Schafe & Lämmer","01.08-31.01"],["S","Muffelwild – Schmalschafe & Jährlinge","16.04-31.05,01.08-31.01"],["S","Schwarzwild","GJ"],["S","Gamswild","01.08-15.12"],
+["R","Fuchs","01.07-31.01"],["R","Jungfüchse","GJ"],["R","Dachs","01.08-31.01"],["R","Steinmarder","01.09-31.01"],
+["R","Marderhund","GJ"],["R","Waschbär","GJ"],["R","Mink","GJ"],["R","Feldhase","01.10-31.12"],["R","Wildkaninchen","GJ"],
+["F","Fasan","01.10-15.01"],["F","Ringeltaube","01.09-31.01"],["F","Türkentaube","01.11-20.02"],["F","Höckerschwan","01.11-20.02"],
+["F","Graugans (mit Auflagen)","01.08-31.01"],["F","Blässgans (mit Auflagen)","16.09-31.01"],["F","Kanadagans (mit Auflagen)","16.09-31.01"],["F","Ringelgans","01.11-15.01"],["F","Nilgans","01.09-31.01"],
+["F","Stockente","01.09-31.01"],["F","Waldschnepfe","16.10-15.01"],["F","Blässhuhn","11.09-20.02"],["F","Möwen (5 Arten)","01.10-10.02"],
+["F","Raben-/Nebelkrähe","01.09-31.12"],["F","Elster","01.09-31.12"],["F","Kormoran (BbgKorV)","16.08-15.03"]]},
+"Berlin":{note:"Quelle: JagdA/ZV BE. Schwarzwild, Füchse & Wildkaninchen lt. VO ganzjährig bejagbar (§ 22 Abs. 4 BJagdG beachten); Tabelle nennt für Füchse zusätzlich Kernzeiten.",list:[
+["S","Rotwild – Hirsche & Alttiere","01.08-31.01"],["S","Rotwild – Kälber","01.08-28.02"],["S","Rotwild – Schmalspießer","01.06-28.02"],["S","Rotwild – Schmaltiere","01.06-31.01"],
+["S","Dam-/Sikawild – Hirsche & Alttiere","01.09-31.01"],["S","Dam-/Sikawild – Kälber","01.09-28.02"],["S","Dam-/Sikawild – Schmalspießer","01.07-28.02"],["S","Dam-/Sikawild – Schmaltiere","01.07-31.01"],
+["S","Rehwild – Böcke","01.05-15.10"],["S","Rehwild – Kitze","01.09-28.02"],["S","Rehwild – Ricken","01.09-31.01"],["S","Rehwild – Schmalrehe","01.05-31.01"],
+["S","Muffelwild","01.08-31.01"],["S","Schwarzwild","GJ"],
+["R","Fuchs","GJ"],["R","Dachs","01.08-31.10"],["R","Stein-/Baummarder","16.10-28.02"],["R","Iltis","01.08-28.02"],["R","Hermelin","01.08-28.02"],["R","Mauswiesel","01.08-28.02"],
+["R","Marderhund","01.10-31.01"],["R","Waschbär","01.10-31.01"],["R","Mink","01.10-31.01"],["R","Nutria","01.10-31.01"],["R","Feldhase","01.10-15.01"],["R","Wildkaninchen","GJ"],
+["F","Fasan","01.10-15.01"],["F","Rebhuhn","01.09-15.12"],["F","Ringel-/Türkentaube","01.11-20.02"],["F","Höckerschwan","01.11-20.02"],
+["F","Graugans","01.08-31.08,01.11-15.01"],["F","Bläss-/Kanada-/Ringel-/Saatgans","01.11-15.01"],
+["F","Stockente","01.09-15.01"],["F","übrige Wildenten","01.10-15.01"],["F","Waldschnepfe","16.10-15.01"],["F","Blässhuhn","11.09-20.02"],["F","Möwen (5 Arten)","01.10-10.02"]]},
+"Bremen":{note:"Quelle: JagdZVO Bremen 2019. Dachs: keine Jagdzeit.",list:[
+["S","Rotwild – Hirsche & Alttiere","01.08-31.01"],["S","Rotwild – Kälber","01.08-28.02"],["S","Rotwild – Schmalspießer","01.06-28.02"],["S","Rotwild – Schmaltiere","01.06-31.01"],
+["S","Dam-/Sikawild – Hirsche & Alttiere","01.09-31.01"],["S","Dam-/Sikawild – Kälber","01.09-28.02"],["S","Dam-/Sikawild – Schmalspießer","01.07-28.02"],["S","Dam-/Sikawild – Schmaltiere","01.07-31.01"],
+["S","Rehwild – Böcke","01.05-15.10"],["S","Rehwild – Kitze, Ricken & Schmalrehe","01.09-31.01"],
+["S","Muffelwild","01.08-31.01"],["S","Schwarzwild – Keiler & Bachen","16.06-31.01"],["S","Schwarzwild – Frischlinge & Überläufer","GJ"],
+["R","Fuchs","GJ"],["R","Stein-/Baummarder","01.11-31.01"],["R","Iltis","01.09-31.01"],["R","Hermelin","01.09-31.01"],["R","Mauswiesel","01.08-28.02"],["R","Feldhase","01.10-15.01"],["R","Wildkaninchen","GJ"],
+["F","Fasan","01.10-15.01"],["F","Rebhuhn","01.09-15.12"],["F","Ringel-/Türkentaube","01.11-20.02"],["F","Höckerschwan","01.11-20.02"],
+["F","Graugans","01.08-31.08,01.11-15.01"],["F","Bläss-/Kanada-/Ringel-/Saatgans","01.11-15.01"],
+["F","Stockente","01.09-15.01"],["F","Krick-/Pfeif-/Spieß-/Samt-/Trauerente","01.10-15.01"],["F","Bergente","01.10-15.01"],
+["F","Waldschnepfe","16.10-15.01"],["F","Blässhuhn","11.09-20.02"],["F","Möwen (5 Arten)","01.10-10.02"]]},
+"Nordrhein-Westfalen":{note:"Quelle: LJZeitVO NRW. Schwarzwild (außer Frischlinge): per Erlass bis 31.01.2028 ganzjährig bejagbar (§ 22 Abs. 4 BJagdG). Gänse: Schonzeit 15.10.–31.01. in Sondergebieten (Unterer Niederrhein, NSG Weseraue). Schmaltiere/-spießer: Angabe der Quelle nur Mai – LJZeitVO prüfen.",list:[
+["S","Rotwild – Hirsche, Alttiere & Kälber","01.08-31.01"],["S","Rotwild – Schmaltiere/-spießer","01.05-31.05"],
+["S","Dam-/Sikawild – Hirsche, Alttiere & Kälber","01.08-31.01"],["S","Dam-/Sikawild – Schmaltiere/-spießer","01.05-31.05"],
+["S","Rehwild – Böcke","01.05-31.01"],["S","Rehwild – Schmalrehe","01.05-31.05,01.09-31.01"],["S","Rehwild – Kitze & Ricken","01.09-31.01"],
+["S","Muffelwild","01.08-31.01"],["S","Schwarzwild – Frischlinge","GJ"],["S","Schwarzwild – übrige (Erlass bis 2028)","GJ"],
+["R","Fuchs","16.07-28.02"],["R","Jungfüchse","GJ"],["R","Dachs","01.09-31.12"],["R","Jungdachse","GJ"],["R","Steinmarder","16.10-28.02"],["R","Iltis","16.10-28.02"],["R","Hermelin","01.09-28.02"],
+["R","Marderhund","01.09-28.02"],["R","Waschbär","01.08-28.02"],["R","Jungwaschbären","GJ"],["R","Mink","16.10-28.02"],["R","Feldhase","16.10-31.12"],["R","Wildkaninchen","16.10-28.02"],["R","Jungkaninchen","GJ"],
+["F","Fasan","16.10-15.01"],["F","Rebhuhn (eingeschränkt)","01.09-15.12"],["F","Ringeltaube","01.11-20.02"],["F","Höckerschwan","01.11-20.02"],
+["F","Graugans","16.07-31.01"],["F","Kanadagans","16.07-31.01"],["F","Nilgans","16.07-31.01"],["F","Junge Nilgänse","GJ"],
+["F","Stockente","16.09-15.01"],["F","Waldschnepfe","16.10-15.01"],["F","Rabenkrähe","01.08-10.03"],["F","Elster","01.08-28.02"],["F","Wildtruthahn","16.03-30.04"]]},
+"Hessen":{note:"Quelle: HJagdV. Rebhuhn/Blässhuhn nur unter Voraussetzungen des § 2 Abs. 5 HJagdV. Graugans: an vielen Stillgewässern verboten (Liste HJagdV).",list:[
+["S","Rotwild – Hirsche, Alttiere & Kälber","01.08-31.01"],["S","Rotwild – Schmaltiere/-spießer","01.04-31.05,01.08-31.01"],
+["S","Dam-/Sikawild – Hirsche & Alttiere","01.08-31.01"],["S","Dam-/Sikawild – Kälber","01.09-31.01"],["S","Dam-/Sikawild – Schmaltiere/-spießer","01.04-31.05,01.08-31.01"],
+["S","Rehwild – Böcke & Schmalrehe","01.04-31.01"],["S","Rehwild – Kitze & Ricken","01.09-31.01"],
+["S","Muffelwild – Widder & Schafe","01.08-31.01"],["S","Muffelwild – Schmalschafe & Jährlinge","01.04-31.05,01.08-31.01"],["S","Schwarzwild","GJ"],["S","Gamswild","01.08-15.12"],
+["R","Fuchs","15.08-28.02"],["R","Jungfüchse","GJ"],["R","Dachs","01.08-31.10"],["R","Steinmarder","16.10-28.02"],
+["R","Marderhund","01.09-28.02"],["R","Waschbär","01.08-28.02"],["R","Jungwaschbären","GJ"],["R","Mink","01.09-28.02"],["R","Nutria","01.09-28.02"],["R","Feldhase","01.10-31.12"],["R","Wildkaninchen","GJ"],
+["F","Fasanenhähne","01.10-15.01"],["F","Rebhuhn (eingeschränkt)","16.09-31.10"],["F","Ringeltaube","01.11-15.01"],["F","Junge Ringeltauben","01.11-20.02"],
+["F","Graugans","01.08-31.10"],["F","Kanadagans","01.08-31.10"],["F","Nilgans","01.08-15.01"],
+["F","Stockente","01.09-15.01"],["F","Blässhuhn (eingeschränkt)","01.10-15.01"],["F","Rabenkrähe","01.08-15.01"],["F","Elster","01.08-15.01"]]},
+"Rheinland-Pfalz":{note:"Quelle: LJVO RP. Sikawild: ganzjährig. Gänse: Schadensabwehr auf lw. Flächen zusätzlich 01.09.–31.10. Junge Nilgänse außerhalb von Vogelschutzgebieten ganzjährig.",list:[
+["S","Rotwild – Hirsche, Alttiere & Kälber","01.08-31.01"],["S","Rotwild – Schmaltiere/-spießer","01.05-31.01"],
+["S","Damwild – Hirsche, Alttiere & Kälber","01.08-31.01"],["S","Damwild – Schmaltiere/-spießer","01.05-31.01"],
+["S","Sikawild (alle Klassen)","GJ"],
+["S","Rehwild – Böcke & Schmalrehe","01.05-31.01"],["S","Rehwild – Kitze & Ricken","01.09-31.01"],
+["S","Muffelwild – Widder, Schafe & Lämmer","01.08-31.01"],["S","Muffelwild – Schmalschafe & Jährlinge","01.05-31.01"],["S","Schwarzwild","GJ"],
+["R","Fuchs","01.08-28.02"],["R","Jungfüchse","GJ"],["R","Dachs","01.08-31.12"],["R","Jungdachse","GJ"],["R","Stein-/Baummarder","01.08-28.02"],["R","Iltis","01.08-28.02"],["R","Hermelin","01.08-28.02"],
+["R","Marderhund","01.08-28.02"],["R","Waschbär","01.08-28.02"],["R","Jungtiere Marderhund/Waschbär","GJ"],["R","Feldhase","01.10-31.12"],["R","Wildkaninchen","GJ"],
+["F","Fasan","01.10-15.01"],["F","Rebhuhn (eingeschränkt)","01.09-31.10"],["F","Ringeltaube","01.11-20.02"],
+["F","Graugans","01.08-31.08,01.11-15.01"],["F","Kanadagans","01.11-15.01"],["F","Nilgans","01.11-15.01"],
+["F","Stockente","01.09-15.01"],["F","Waldschnepfe","16.10-15.01"],["F","Blässhuhn","11.09-15.01"],
+["F","Rabenkrähe","01.08-20.02"],["F","Elster","01.08-20.02"],["F","Wildtruthuhn","01.10-15.01"]]},
+"Saarland":{note:"Quelle: SJG/DV-SJG.",list:[
+["S","Rotwild – Hirsche, Alttiere & Kälber","01.08-31.01"],["S","Rotwild – Schmaltiere/-spießer","01.06-31.01"],
+["S","Damwild – Hirsche, Alttiere & Kälber","01.08-31.01"],["S","Damwild – Schmaltiere/-spießer","01.07-31.01"],
+["S","Sikawild – Hirsche & Alttiere","01.09-31.01"],["S","Sikawild – Kälber","01.09-28.02"],["S","Sikawild – Schmalspießer","01.07-28.02"],["S","Sikawild – Schmaltiere","01.07-31.01"],
+["S","Rehwild – Böcke","01.04-31.01"],["S","Rehwild – Schmalrehe","01.04-15.05,01.09-31.01"],["S","Rehwild – Kitze & Ricken","01.09-31.01"],
+["S","Muffelwild","01.08-31.01"],["S","Gamswild","01.08-15.12"],["S","Schwarzwild","GJ"],
+["R","Fuchs","01.07-28.02"],["R","Dachs","01.08-31.01"],["R","Stein-/Baummarder","16.10-28.02"],["R","Hermelin","16.10-28.02"],
+["R","Marderhund","01.07-28.02"],["R","Mink","01.07-28.02"],["R","Waschbär","GJ"],["R","Nutria","GJ"],["R","Feldhase","01.10-31.12"],["R","Wildkaninchen","GJ"],
+["F","Fasan","01.10-15.01"],["F","Rebhuhn","01.09-15.12"],["F","Ringeltaube","01.09-20.02"],["F","Höckerschwan","01.11-20.02"],
+["F","Graugans","01.08-31.08,01.11-15.01"],["F","Kanadagans","01.08-15.01"],["F","Nilgans","01.08-15.01"],["F","Streifengans","01.08-15.01"],["F","Bläss-/Ringel-/Saatgans","01.11-15.01"],
+["F","Stockente","01.09-15.01"],["F","Waldschnepfe","16.10-15.01"],["F","Möwen (5 Arten)","01.10-10.02"]]},
+"Baden-Württemberg":{note:"Quelle: DVO JWMG. Jungtiere von Fuchs/Kaninchen ab 16.04.; Jungtiere Marderhund/Waschbär/Nutria/Mink ganzjährig.",list:[
+["S","Rotwild – Hirsche","01.05-15.06,01.08-31.01"],["S","Rotwild – Alttiere & Kälber","01.08-31.01"],["S","Rotwild – Schmaltiere/-spießer","01.05-15.06,01.08-31.01"],
+["S","Damwild – Hirsche & Alttiere","01.08-31.01"],["S","Damwild – Kälber","01.09-31.01"],["S","Damwild – Schmaltiere/-spießer","01.05-15.06,01.08-31.01"],
+["S","Sikawild – Hirsche","01.05-31.01"],["S","Sikawild – Alttiere & Kälber","01.09-31.01"],["S","Sikawild – Schmaltiere/-spießer","01.05-31.01"],
+["S","Rehwild – Böcke & Schmalrehe","01.05-31.01"],["S","Rehwild – Kitze & Ricken","01.09-31.01"],
+["S","Gamswild","01.09-31.01"],["S","Gamswild – Jahrlinge","01.07-31.01"],
+["S","Muffelwild – Widder","01.05-31.05,01.09-31.01"],["S","Muffelwild – Schafe & Lämmer","01.09-31.01"],["S","Schwarzwild","GJ"],
+["R","Fuchs","01.07-15.02"],["R","Jungfüchse","16.04-15.02"],["R","Dachs","01.08-31.12"],["R","Jungdachse","01.06-31.12"],
+["R","Stein-/Baummarder","01.10-15.02"],["R","Iltis","01.10-15.02"],["R","Hermelin","01.10-15.02"],
+["R","Marderhund","01.07-15.02"],["R","Waschbär","01.07-15.02"],["R","Mink","01.07-15.02"],["R","Nutria","01.07-15.02"],
+["R","Feldhase","01.10-31.12"],["R","Wildkaninchen","01.10-15.02"],["R","Jungkaninchen","16.04-15.02"],
+["F","Fasan","01.10-31.12"],["F","Ringel-/Türkentaube","01.11-10.02"],["F","Höckerschwan","01.11-15.01"],
+["F","Graugans","01.08-31.01"],["F","Kanadagans","01.08-15.02"],["F","Nilgans","01.08-15.02"],
+["F","Stockente","01.09-15.01"],["F","Schnatterente","01.09-15.01"],["F","Krick-/Pfeif-/Reiher-/Tafelente","01.10-15.01"],
+["F","Waldschnepfe","01.10-31.12"],["F","Blässhuhn","01.10-15.01"],["F","Rabenkrähe","01.08-15.02"],["F","Elster","01.08-15.02"],["F","Kormoran (VO)","16.08-15.03"]]},
+"Bayern":{note:"Quelle: AVBayJG/AAV (Jagdrechtsreform 2025/26 in Arbeit – Änderungen möglich). Graureiher nur 200 m um geschlossene Gewässer; Kormoran/Fischotter/Biber über Ausnahme-VO (AAV).",list:[
+["S","Rotwild – Hirsche, Alttiere & Kälber","01.08-31.01"],["S","Rotwild – Schmaltiere/-spießer","01.06-31.01"],
+["S","Dam-/Sikawild – Hirsche, Alttiere & Kälber","01.09-31.01"],["S","Dam-/Sikawild – Schmaltiere/-spießer","01.07-31.01"],
+["S","Rehwild – Böcke","01.05-15.10"],["S","Rehwild – Geißen & Kitze","01.09-15.01"],["S","Rehwild – Schmalrehe","01.05-15.01"],
+["S","Gamswild","01.08-15.12"],["S","Muffelwild","01.08-31.01"],["S","Schwarzwild","GJ"],
+["R","Fuchs","GJ"],["R","Dachs","01.08-31.10"],["R","Stein-/Baummarder","16.10-28.02"],["R","Iltis","01.08-28.02"],["R","Hermelin","01.08-28.02"],["R","Mauswiesel","01.08-28.02"],
+["R","Marderhund","GJ"],["R","Waschbär","GJ"],["R","Nutria","GJ"],["R","Biber (AAV)","01.09-15.03"],
+["R","Feldhase","16.10-31.12"],["R","Wildkaninchen","GJ"],
+["F","Fasan","01.10-31.12"],["F","Rebhuhn","01.09-31.10"],["F","Ringel-/Türkentaube","01.11-20.02"],["F","Höckerschwan","01.11-20.02"],
+["F","Graugans","01.08-15.01"],["F","Kanadagans","01.08-15.01"],["F","Nilgans","01.08-15.01"],["F","Bläss-/Ringel-/Saatgans","01.11-15.01"],
+["F","Stockente","01.09-15.01"],["F","übrige Wildenten","01.10-15.01"],["F","Waldschnepfe","16.10-15.01"],["F","Blässhuhn","11.09-20.02"],
+["F","Möwen (5 Arten)","01.10-10.02"],["F","Rabenkrähe","16.07-14.03"],["F","Elster","16.07-14.03"],["F","Eichelhäher","16.07-14.03"],
+["F","Graureiher (200 m Gewässer)","16.09-31.10"],["F","Kormoran (AAV)","16.08-14.03"]]},
+"Sachsen":{note:"Quelle: SächsJagdVO. Dam-/Muffelwild im NP Sächsische Schweiz ganzjährig. Graureiher nur >200 m von bewirtschafteten Gewässern.",list:[
+["S","Rotwild (alle Klassen)","01.08-31.01"],["S","Dam-/Sikawild (alle Klassen)","01.08-31.01"],
+["S","Rehwild – Böcke & Schmalrehe","16.04-31.01"],["S","Rehwild – Kitze & Ricken","01.08-31.01"],
+["S","Gamswild","01.08-31.01"],["S","Muffelwild","01.08-31.01"],["S","Schwarzwild","GJ"],
+["R","Fuchs","GJ"],["R","Dachs","GJ"],["R","Stein-/Baummarder","16.10-28.02"],["R","Iltis","01.08-28.02"],["R","Hermelin","01.08-28.02"],
+["R","Marderhund","GJ"],["R","Waschbär","GJ"],["R","Mink","GJ"],["R","Nutria","GJ"],["R","Feldhase","01.10-15.01"],["R","Wildkaninchen","GJ"],
+["F","Fasan","01.10-15.01"],["F","Ringel-/Türkentaube","01.11-20.02"],["F","Höckerschwan","01.11-20.02"],
+["F","Graugans","01.08-31.01"],["F","Nilgans","01.08-31.01"],["F","Bläss-/Kanada-/Ringel-/Saatgans","01.11-15.01"],
+["F","Stockente","01.09-15.01"],["F","übrige Wildenten","01.10-15.01"],["F","Waldschnepfe","16.10-15.01"],["F","Blässhuhn","11.09-20.02"],
+["F","Möwen (5 Arten)","01.10-10.02"],["F","Raben-/Nebelkrähe","01.08-15.03"],["F","Elster","01.08-15.03"],["F","Graureiher (>200 m)","01.08-31.01"]]},
+"Sachsen-Anhalt":{note:"Quelle: LJagdG-DVO ST. Ringeltaube & Gänse: Teilzeiträume nur zur Schadensabwehr (Trupps). Junge Nilgänse ganzjährig.",list:[
+["S","Rotwild – Hirsche, Alttiere & Kälber","01.08-31.01"],["S","Rotwild – Schmalspießer","01.05-31.01"],["S","Rotwild – Schmaltiere","01.05-30.06,01.08-31.01"],
+["S","Damwild – Hirsche, Alttiere & Kälber","01.09-31.01"],["S","Damwild – Schmalspießer","01.05-31.01"],["S","Damwild – Schmaltiere","01.05-30.06,01.09-31.01"],
+["S","Sikawild – Hirsche & Alttiere","01.09-31.01"],["S","Sikawild – Kälber","01.09-28.02"],["S","Sikawild – Schmalspießer","01.07-28.02"],["S","Sikawild – Schmaltiere","01.07-31.01"],
+["S","Rehwild – Böcke","01.05-15.10"],["S","Rehwild – Schmalrehe","01.05-31.01"],["S","Rehwild – Kitze & Ricken","01.09-31.01"],
+["S","Muffelwild","01.08-31.01"],["S","Gamswild","01.08-15.12"],["S","Schwarzwild","GJ"],
+["R","Fuchs","01.08-28.02"],["R","Jungfüchse","GJ"],["R","Dachs","01.08-31.01"],["R","Stein-/Baummarder","16.10-28.02"],["R","Iltis","16.10-28.02"],["R","Hermelin","16.10-28.02"],
+["R","Marderhund","GJ"],["R","Waschbär","GJ"],["R","Mink","GJ"],["R","Nutria","GJ"],["R","Feldhase","01.10-15.01"],["R","Wildkaninchen","GJ"],
+["F","Fasan","01.10-15.01"],["F","Rebhuhn","01.09-15.12"],["F","Ringeltaube (mit Auflagen)","20.08-31.03"],["F","Höckerschwan","01.11-20.02"],
+["F","Graugans (mit Auflagen)","01.08-15.01"],["F","Bläss-/Kanada-/Ringel-/Saatgans (Auflagen)","01.09-15.01"],["F","Nilgans","16.07-28.02"],["F","Junge Nilgänse","GJ"],
+["F","Stockente","01.09-15.01"],["F","übrige Wildenten","01.10-15.01"],["F","Waldschnepfe","16.10-15.01"],["F","Blässhuhn","11.09-20.02"],
+["F","Möwen (5 Arten)","01.10-10.02"],["F","Aaskrähe","16.07-28.02"],["F","Elster","16.07-28.02"]]},
+"Thüringen":{note:"Quelle: ThürJZVO. Rehböcke bei Gesellschaftsjagden zusätzlich 16.10.–15.01. Graureiher nur 100-m-Umkreis um Gewässer, nicht in NSG.",list:[
+["S","Rotwild – Hirsche, Alttiere & Kälber","01.08-15.01"],["S","Rotwild – Schmaltiere/-spießer","16.06-15.01"],
+["S","Damwild (alle Klassen)","01.09-15.01"],
+["S","Sikawild – Hirsche & Alttiere","01.09-31.01"],["S","Sikawild – Kälber","01.09-28.02"],["S","Sikawild – Schmalspießer","01.07-28.02"],["S","Sikawild – Schmaltiere","01.07-31.01"],
+["S","Rehwild – Böcke","01.05-15.10"],["S","Rehwild – Böcke (Gesellschaftsjagd)","16.10-15.01"],["S","Rehwild – Schmalrehe","01.05-15.01"],["S","Rehwild – Kitze & Ricken","01.09-15.01"],
+["S","Muffelwild – Widder","01.08-31.03"],["S","Muffelwild – übrige","01.08-15.01"],["S","Gamswild","01.08-15.12"],
+["S","Schwarzwild – Keiler, Überläufer & Frischlinge","GJ"],["S","Schwarzwild – Bachen","01.07-31.01"],
+["R","Fuchs","GJ"],["R","Dachs","01.08-15.01"],["R","Steinmarder","16.10-28.02"],["R","Iltis","01.09-28.02"],["R","Hermelin","01.09-28.02"],
+["R","Marderhund","GJ"],["R","Waschbär","GJ"],["R","Mink","GJ"],["R","Nutria","GJ"],["R","Feldhase","01.10-31.12"],["R","Wildkaninchen","GJ"],
+["F","Fasanenhähne","01.10-31.12"],["F","Rebhuhn","01.10-30.11"],["F","Ringel-/Türkentaube","01.11-20.02"],
+["F","Blässgans","01.11-15.01"],["F","Saatgans","01.11-15.01"],["F","Nilgans","GJ"],
+["F","Stockente","01.09-15.01"],["F","Waldschnepfe","16.10-15.01"],["F","Blässhuhn","11.09-20.02"],["F","Lachmöwe","01.10-10.02"],
+["F","Rabenkrähe","01.08-15.02"],["F","Elster","01.08-15.02"],["F","Graureiher (100 m Gewässer)","01.08-31.01"],["F","Kormoran (VO)","16.08-31.03"]]}
+};
+const CATS = {S:"Schalenwild", R:"Raub- & übriges Haarwild", F:"Federwild"};
+
+/* ===================== Astronomie (Näherungen, SunCalc-Methode) ===================== */
+const rad=Math.PI/180, dayMs=86400000, J1970=2440588, J2000=2451545, e=rad*23.4397;
+const toJulian=d=>d.valueOf()/dayMs-0.5+J1970, fromJulian=j=>new Date((j+0.5-J1970)*dayMs), toDays=d=>toJulian(d)-J2000;
+const rightAsc=(l,b)=>Math.atan2(Math.sin(l)*Math.cos(e)-Math.tan(b)*Math.sin(e),Math.cos(l));
+const decl=(l,b)=>Math.asin(Math.sin(b)*Math.cos(e)+Math.cos(b)*Math.sin(e)*Math.sin(l));
+const solarMeanAnomaly=d=>rad*(357.5291+0.98560028*d);
+function eclipticLng(M){const C=rad*(1.9148*Math.sin(M)+0.02*Math.sin(2*M)+0.0003*Math.sin(3*M));return M+C+rad*102.9372+Math.PI;}
+function sunCoords(d){const M=solarMeanAnomaly(d),L=eclipticLng(M);return{dec:decl(L,0),ra:rightAsc(L,0)};}
+const J0=0.0009;
+const julianCycle=(d,lw)=>Math.round(d-J0-lw/(2*Math.PI));
+const approxTransit=(Ht,lw,n)=>J0+(Ht+lw)/(2*Math.PI)+n;
+const solarTransitJ=(ds,M,L)=>J2000+ds+0.0053*Math.sin(M)-0.0069*Math.sin(2*L);
+const hourAngle=(h,phi,d)=>Math.acos((Math.sin(h)-Math.sin(phi)*Math.sin(d))/(Math.cos(phi)*Math.cos(d)));
+function getSetJ(h,lw,phi,dec,n,M,L){const w=hourAngle(h,phi,dec),a=approxTransit(w,lw,n);return solarTransitJ(a,M,L);}
+function sunTimes(date,lat,lng){ // liefert dawn,sunrise,sunset,dusk (bürgerl. Dämmerung -6°)
+ const lw=rad*-lng,phi=rad*lat,d=toDays(date),n=julianCycle(d,lw),ds=approxTransit(0,lw,n),
+ M=solarMeanAnomaly(ds),L=eclipticLng(M),dec=decl(L,0),Jnoon=solarTransitJ(ds,M,L),out={};
+ const pairs=[[-0.833,"sunrise","sunset"],[-6,"dawn","dusk"]];
+ for(const[ang,rise,set]of pairs){try{const Js=getSetJ(ang*rad,lw,phi,dec,n,M,L);out[set]=fromJulian(Js);out[rise]=fromJulian(Jnoon-(Js-Jnoon));}catch(_){out[set]=null;out[rise]=null;}}
+ return out;
+}
+function moonCoords(d){
+ const L=rad*(218.316+13.176396*d),M=rad*(134.963+13.064993*d),F=rad*(93.272+13.229350*d),
+ l=L+rad*6.289*Math.sin(M),b=rad*5.128*Math.sin(F),dt=385001-20905*Math.cos(M);
+ return{ra:rightAsc(l,b),dec:decl(l,b),dist:dt};
+}
+function moonIllum(date){
+ const d=toDays(date),s=sunCoords(d),m=moonCoords(d),sdist=149598000,
+ phi=Math.acos(Math.sin(s.dec)*Math.sin(m.dec)+Math.cos(s.dec)*Math.cos(m.dec)*Math.cos(s.ra-m.ra)),
+ inc=Math.atan2(sdist*Math.sin(phi),m.dist-sdist*Math.cos(phi)),
+ angle=Math.atan2(Math.cos(s.dec)*Math.sin(s.ra-m.ra),Math.sin(s.dec)*Math.cos(m.dec)-Math.cos(s.dec)*Math.sin(m.dec)*Math.cos(s.ra-m.ra));
+ return{fraction:(1+Math.cos(inc))/2,phase:0.5+0.5*inc*(angle<0?-1:1)/Math.PI};
+}
+const sidereal=(d,lw)=>rad*(280.16+360.9856235*d)-lw;
+function moonAltitude(date,lat,lng){
+ const lw=rad*-lng,phi=rad*lat,d=toDays(date),c=moonCoords(d),H=sidereal(d,lw)-c.ra;
+ let h=Math.asin(Math.sin(phi)*Math.sin(c.dec)+Math.cos(phi)*Math.cos(c.dec)*Math.cos(H));
+ return h+rad*0.017/Math.tan(h+rad*10.26/(h/rad+5.10));
+}
+function moonTimes(date,lat,lng){ // Auf-/Untergang am lokalen Tag (date = 00:00 lokal als abs. Date)
+ const hc=0.133*rad;let h0=moonAltitude(date,lat,lng)-hc,rise=0,set=0;
+ for(let i=1;i<=24;i+=2){
+  const h1=moonAltitude(new Date(+date+i*3600000),lat,lng)-hc,h2=moonAltitude(new Date(+date+(i+1)*3600000),lat,lng)-hc,
+  a=(h0+h2)/2-h1,b=(h2-h0)/2,xe=-b/(2*a),ye=(a*xe+b)*xe+h1,dsc=b*b-4*a*h1;let roots=0,x1=0,x2=0;
+  if(dsc>=0){const dx=Math.sqrt(dsc)/(Math.abs(a)*2);x1=xe-dx;x2=xe+dx;if(Math.abs(x1)<=1)roots++;if(Math.abs(x2)<=1)roots++;if(x1<-1)x1=x2;}
+  if(roots===1){if(h0<0)rise=i+x1;else set=i+x1;}
+  else if(roots===2){rise=i+(ye<0?x2:x1);set=i+(ye<0?x1:x2);}
+  if(rise&&set)break;h0=h2;
+ }
+ return{rise:rise?new Date(+date+rise*3600000):null,set:set?new Date(+date+set*3600000):null};
+}
+function moonPhaseInfo(date){
+ const {fraction,phase}=moonIllum(date);const pct=Math.round(fraction*100);
+ const names=["Neumond","zunehmende Sichel","zunehmender Halbmond","zunehmender Mond","Vollmond","abnehmender Mond","abnehmender Halbmond","abnehmende Sichel"];
+ const emo=["🌑","🌒","🌓","🌔","🌕","🌖","🌗","🌘"];
+ let idx=Math.round(phase*8)%8;
+ return{pct,name:names[idx],emoji:emo[idx]};
+}
+
+/* ===================== Zustand & Hilfen ===================== */
+const $=id=>document.getElementById(id);
+const els={q:$("q"),results:$("results"),days:$("days"),hours:$("hours"),windows:$("windows")};
+let state={loc:null,wx:null,selDay:0,hoursAbs:[],dayData:[],wins:[],map:null,marker:null,windMk:null};
+const store={get(k){try{return JSON.parse(localStorage.getItem("jw_"+k));}catch(_){return null;}},set(k,v){try{localStorage.setItem("jw_"+k,JSON.stringify(v));}catch(_){ }}};
+const WMO={0:["☀️","klar"],1:["🌤️","heiter"],2:["⛅","wolkig"],3:["☁️","bedeckt"],45:["🌫️","Nebel"],48:["🌫️","Raureifnebel"],51:["🌦️","Niesel"],53:["🌦️","Niesel"],55:["🌧️","Niesel"],56:["🌧️","gefr. Niesel"],57:["🌧️","gefr. Niesel"],61:["🌧️","Regen"],63:["🌧️","Regen"],65:["🌧️","starker Regen"],66:["🌧️","Eisregen"],67:["🌧️","Eisregen"],71:["🌨️","Schnee"],73:["🌨️","Schnee"],75:["❄️","starker Schnee"],77:["🌨️","Schneegriesel"],80:["🌦️","Schauer"],81:["🌧️","Schauer"],82:["⛈️","starke Schauer"],85:["🌨️","Schneeschauer"],86:["🌨️","Schneeschauer"],95:["⛈️","Gewitter"],96:["⛈️","Gewitter/Hagel"],99:["⛈️","Gewitter/Hagel"]};
+const wmo=c=>WMO[c]||["🌡️",""];
+const DIRS=["N","NNO","NO","ONO","O","OSO","SO","SSO","S","SSW","SW","WSW","W","WNW","NW","NNW"];
+const dirTxt=d=>DIRS[Math.round(d/22.5)%16];
+const WD=["So","Mo","Di","Mi","Do","Fr","Sa"];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const hm=d=>d?String(d.getUTCHours()).padStart(2,"0")+":"+String(d.getUTCMinutes()).padStart(2,"0"):"–";
+// Alle "lokalen" Zeiten werden als UTC-Date mit Orts-Offset geführt → getUTC* = Ortszeit.
+let OFF=0; // utc_offset_seconds des Ortes
+const toLoc=abs=>new Date(+abs+OFF*1000);   // absolute Zeit -> "Orts-Date"
+const toAbs=loc=>new Date(+loc-OFF*1000);   // "Orts-Date" -> absolute Zeit
+
+/* ===================== Suche & Standort ===================== */
+let deb=null;
+els.q.addEventListener("input",()=>{clearTimeout(deb);const v=els.q.value.trim();if(v.length<2){els.results.style.display="none";return;}deb=setTimeout(()=>geocode(v),320);});
+document.addEventListener("click",ev=>{if(!ev.target.closest(".searchwrap"))els.results.style.display="none";});
+async function geocode(q){
+ try{
+  const r=await fetch("https://geocoding-api.open-meteo.com/v1/search?name="+encodeURIComponent(q)+"&count=7&language=de&format=json");
+  const j=await r.json();const res=j.results||[];
+  els.results.innerHTML=res.length?"":"<button disabled>Kein Ort gefunden</button>";
+  res.forEach(p=>{
+   const b=document.createElement("button");
+   b.innerHTML="<b>"+esc(p.name)+"</b> <span class='sub'>"+esc([p.admin2,p.admin1,p.country].filter(Boolean).join(", "))+"</span>";
+   b.onclick=()=>{els.results.style.display="none";els.q.value=p.name;selectLoc({name:p.name,lat:p.latitude,lon:p.longitude,land:p.country_code==="DE"?p.admin1:null});};
+   els.results.appendChild(b);
+  });
+  els.results.style.display="block";
+ }catch(_){banner("Ortssuche nicht erreichbar. Bitte Datei im Browser (Safari/Chrome) öffnen und Internetverbindung prüfen.");}
+}
+$("geoBtn").onclick=()=>{
+ if(!navigator.geolocation){banner("Standort hier nicht verfügbar – bitte Ort suchen.");return;}
+ navigator.geolocation.getCurrentPosition(async pos=>{
+  const {latitude:lat,longitude:lon}=pos.coords;let name="Mein Standort",land=null;
+  try{const r=await fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat="+lat+"&lon="+lon+"&accept-language=de");const j=await r.json();
+   name=j.address?.village||j.address?.town||j.address?.city||j.address?.municipality||name;
+   if(j.address?.country_code==="de")land=j.address?.state;}catch(_){ }
+  selectLoc({name,lat,lon,land});
+ },()=>banner("Standortfreigabe abgelehnt – bitte Ort suchen."),{timeout:8000});
+};
+function banner(msg){const b=$("banner");b.textContent=msg;b.style.display="block";}
+function selectLoc(loc){
+ state.loc=loc;store.set("loc",loc);$("banner").style.display="none";
+ $("locName").textContent=loc.name;
+ $("locCoord").hidden=false;$("locCoord").textContent=loc.lat.toFixed(3)+"°, "+loc.lon.toFixed(3)+"°";
+ const lb=$("locLand");
+ if(loc.land&&JZ[loc.land]){lb.hidden=false;lb.innerHTML="Landesjagdrecht: <b>"+esc(loc.land)+"</b>";$("jzLand").value=loc.land;}
+ else{lb.hidden=!loc.land;if(loc.land)lb.textContent=loc.land;}
+ renderJagd();loadWeather();
+}
+
+/* ===================== Wetter laden ===================== */
+async function loadWeather(){
+ const {lat,lon}=state.loc;
+ els.days.innerHTML="<div class='skel'>Lade Vorhersage …</div>";
+ const url="https://api.open-meteo.com/v1/forecast?latitude="+lat+"&longitude="+lon+
+ "&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,cloud_cover,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day"+
+ "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant"+
+ "&timezone=auto&forecast_days=6";
+ try{
+  const r=await fetch(url);state.wx=await r.json();OFF=state.wx.utc_offset_seconds||0;
+  buildModel();renderAll();
+ }catch(_){
+  els.days.innerHTML="<div class='skel'>Wetterdienst nicht erreichbar.</div>";
+  banner("⚠️ Keine Live-Daten: Diese Vorschau blockiert externe Dienste. Öffne die Datei in Safari/Chrome – dort lädt alles (Tipp: „Zum Home-Bildschirm hinzufügen“).");
+ }
+}
+
+/* ===================== Modell: Stunden, Scores, Tage ===================== */
+function buildModel(){
+ const H=state.wx.hourly,D=state.wx.daily;
+ const nowLoc=toLoc(new Date());
+ const hours=H.time.map((t,i)=>{
+  const loc=new Date(t+":00Z"); // Ortszeit als UTC-Date
+  return{i,loc,abs:toAbs(loc),temp:H.temperature_2m[i],pprob:H.precipitation_probability[i]??0,precip:H.precipitation[i]??0,
+   code:H.weather_code[i],cloud:H.cloud_cover[i]??50,press:H.surface_pressure[i],wind:H.wind_speed_10m[i],wdir:H.wind_direction_10m[i],gust:H.wind_gusts_10m[i]??H.wind_speed_10m[i],day:H.is_day[i]};
+ });
+ // Tage (max 5)
+ state.dayData=D.time.slice(0,5).map((dt,di)=>{
+  const dloc=new Date(dt+"T00:00:00Z");
+  const st=sunTimes(toAbs(new Date(+dloc+12*3600000)),state.loc.lat,state.loc.lon);
+  const mt=moonTimes(toAbs(dloc),state.loc.lat,state.loc.lon);
+  const mp=moonPhaseInfo(toAbs(new Date(+dloc+12*3600000)));
+  return{date:dloc,iso:dt,code:D.weather_code[di],tmax:D.temperature_2m_max[di],tmin:D.temperature_2m_min[di],
+   rain:D.precipitation_sum[di],rprob:D.precipitation_probability_max[di],wmax:D.wind_speed_10m_max[di],gmax:D.wind_gusts_10m_max[di],wdir:D.wind_direction_10m_dominant[di],
+   sunrise:new Date(D.sunrise[di]+":00Z"),sunset:new Date(D.sunset[di]+":00Z"),
+   dawn:st.dawn?toLoc(st.dawn):null,dusk:st.dusk?toLoc(st.dusk):null,
+   moonrise:mt.rise?toLoc(mt.rise):null,moonset:mt.set?toLoc(mt.set):null,moon:mp,hours:[]};
+ });
+ const byIso={};state.dayData.forEach(d=>byIso[d.iso]=d);
+ // Scores
+ hours.forEach((h,i)=>{
+  const iso=h.loc.toISOString().slice(0,10);const d=byIso[iso];if(!d)return;
+  const p3=hours[Math.max(0,i-3)].press;h.ptrend=h.press-p3;
+  h.score=score(h,d);d.hours.push(h);
+ });
+ state.dayData.forEach(d=>{
+  const rel=d.hours.filter(h=>h.loc>=new Date(+nowLoc-1800000));
+  d.best=rel.length?Math.max(...rel.map(h=>h.score)):Math.max(0,...d.hours.map(h=>h.score));
+ });
+ state.hoursAbs=hours;state.nowLoc=nowLoc;
+ computeWindows();
+ // Default: heute auswählen
+ state.selDay=0;
+}
+function twilightFactor(h,d){
+ // Nähe zu Morgen-/Abenddämmerung (Kern: dawn→sunrise+1h, sunset-1h→dusk)
+ const t=+h.loc;let best=0;
+ if(d.dawn&&d.sunrise){const a=+d.dawn-3600000,b=+d.sunrise+5400000;best=Math.max(best,inWin(t,a,b));}
+ if(d.dusk&&d.sunset){const a=+d.sunset-5400000,b=+d.dusk+3600000;best=Math.max(best,inWin(t,a,b));}
+ return best;
+}
+function inWin(t,a,b){if(t>=a&&t<=b)return 1;const dist=Math.min(Math.abs(t-a),Math.abs(t-b));return clamp(1-dist/5400000,0,1);}
+function score(h,d){
+ let wind=clamp(1-(h.wind-4)/24,0,1)*25; wind-=clamp((h.gust-40)/50,0,1)*8;
+ let pr=20; if(h.precip>1.5||h.pprob>=85)pr=0; else if(h.precip>0.2||h.pprob>=60)pr=7; else if(h.pprob>=35)pr=13;
+ let t=clamp(10-Math.max(0,Math.abs(h.temp-4)-8)*1.3,0,10);
+ let pt=h.ptrend>=-0.3?10:(h.ptrend>-1.2?6:2);
+ let tw=twilightFactor(h,d)*30;
+ let cl=5-(h.cloud/100)*3;
+ let s=wind+pr+t+pt+tw+cl;
+ if(!h.day&&d.moon.pct>=60&&h.cloud<55)s+=7; // Mondlicht: Nachtansitz Sauen
+ return Math.round(clamp(s,0,100));
+}
+function scoreCls(s){return s>=70?"s-top":(s>=50?"s-ok":"s-low");}
+function scoreTxt(s){return s>=70?"sehr gut":(s>=50?"gut":(s>=35?"mäßig":"schlecht"));}
+
+/* ===================== Jagdfenster & ICS ===================== */
+function computeWindows(){
+ const now=state.nowLoc;const cand=[];
+ state.dayData.forEach(d=>{
+  let run=null;
+  d.hours.forEach(h=>{
+   if(h.loc<now){if(run){cand.push(run);run=null;}return;}
+   if(h.score>=58){if(!run)run={d,hs:[]};run.hs.push(h);}
+   else if(run){cand.push(run);run=null;}
+  });
+  if(run)cand.push(run);
+ });
+ const wins=cand.filter(w=>w.hs.length>=1).map(w=>{
+  const peak=Math.max(...w.hs.map(h=>h.score));
+  const avgW=w.hs.reduce((a,h)=>a+h.wind,0)/w.hs.length;
+  const dirs=w.hs[Math.floor(w.hs.length/2)].wdir;
+  const start=w.hs[0].loc,end=new Date(+w.hs[w.hs.length-1].loc+3600000);
+  const d=w.d;let kind="Ansitz";
+  if(d.sunrise&&Math.abs(+start-+d.sunrise)<3*3600000)kind="Morgenansitz";
+  else if(d.sunset&&Math.abs(+end-+d.sunset)<3.5*3600000)kind="Abendansitz";
+  else if(!w.hs[0].day)kind="Nachtansitz"+(d.moon.pct>=60?" (Mondlicht)":"");
+  const dry=w.hs.every(h=>h.precip<=0.2&&h.pprob<60);
+  const why=[Math.round(avgW)+" km/h aus "+dirTxt(dirs),dry?"trocken":"etwas Niederschlag möglich",Math.round(w.hs[0].temp)+"°C",d.moon.emoji+" "+d.moon.pct+" %"].join(" · ");
+  return{start,end,peak,kind,why,d};
+ });
+ wins.sort((a,b)=>b.peak-a.peak);
+ state.wins=wins.slice(0,6).sort((a,b)=>+a.start-+b.start);
+}
+function pad(n){return String(n).padStart(2,"0");}
+function icsStamp(loc){const a=toAbs(loc);return a.getUTCFullYear()+pad(a.getUTCMonth()+1)+pad(a.getUTCDate())+"T"+pad(a.getUTCHours())+pad(a.getUTCMinutes())+"00Z";}
+function buildIcs(wins){
+ const L=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Jagdwetter//DE","CALSCALE:GREGORIAN"];
+ const now=new Date(),dts=now.toISOString().replace(/[-:]/g,"").slice(0,15)+"Z";
+ wins.forEach((w,i)=>{
+  L.push("BEGIN:VEVENT","UID:jagd-"+(+w.start)+"-"+i+"@jagdwetter","DTSTAMP:"+dts,
+  "DTSTART:"+icsStamp(w.start),"DTEND:"+icsStamp(w.end),
+  "SUMMARY:🎯 "+w.kind+" – Score "+w.peak+" ("+state.loc.name+")",
+  "DESCRIPTION:"+w.why.replace(/,/g,"\\,")+"\\nJagdwetter-Prognose – vor dem Ansitz aktuelle Lage prüfen.",
+  "LOCATION:"+String(state.loc.name).replace(/,/g,"\\,"),
+  "BEGIN:VALARM","TRIGGER:-PT90M","ACTION:DISPLAY","DESCRIPTION:Jagdfenster in 90 Minuten","END:VALARM","END:VEVENT");
+ });
+ L.push("END:VCALENDAR");return L.join("\r\n");
+}
+function downloadIcs(wins,fname){
+ const txt=buildIcs(wins);
+ try{
+  const blob=new Blob([txt],{type:"text/calendar;charset=utf-8"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=fname;document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},800);
+ }catch(_){showIcsDialog(txt);return;}
+ // Falls Download blockiert wurde (Sandbox), Dialog als Fallback nach kurzer Zeit nicht erkennbar – zusätzlich Hinweis:
+}
+function showIcsDialog(txt){$("icsText").value=txt;$("icsDlg").showModal();}
+$("icsCopy").onclick=()=>{try{navigator.clipboard.writeText($("icsText").value);}catch(_){$("icsText").select();document.execCommand("copy");}};
+$("icsClose").onclick=()=>$("icsDlg").close();
+$("allIcs").onclick=()=>{if(state.wins.length)downloadIcs(state.wins,"jagdfenster.ics");};
+
+/* ===================== Rendering ===================== */
+function renderAll(){renderDays();renderHours();renderWindows();renderMap();}
+function fmtDay(d,i){const dt=d.date;return i===0?"Heute":(i===1?"Morgen":WD[dt.getUTCDay()]+" "+pad(dt.getUTCDate())+"."+pad(dt.getUTCMonth()+1)+".");}
+function renderDays(){
+ els.days.innerHTML="";
+ state.dayData.forEach((d,i)=>{
+  const [ic]=wmo(d.code);
+  const b=document.createElement("button");b.className="day"+(i===state.selDay?" sel":"");
+  b.innerHTML="<div class='dn'>"+fmtDay(d,i)+"</div><div class='ic'>"+ic+"</div>"+
+  "<div class='tt'>"+Math.round(d.tmax)+"° <small>/ "+Math.round(d.tmin)+"°</small></div>"+
+  "<div class='row'><span>💨 "+Math.round(d.wmax)+" <small>km/h</small></span><span class='arrow' style='transform:rotate("+(d.wdir+180)+"deg)'>↑</span> <span>"+dirTxt(d.wdir)+"</span></div>"+
+  "<div class='row'><span>🌧 "+(d.rain||0).toFixed(1)+" mm</span><span>"+(d.rprob??0)+" %</span></div>"+
+  "<div class='row'><span>"+d.moon.emoji+" "+d.moon.pct+" %</span></div>"+
+  "<span class='scorepill "+scoreCls(d.best)+"'>Jagd-Score "+d.best+"</span>";
+  b.onclick=()=>{state.selDay=i;renderDays();renderHours();renderMap();document.getElementById("secHours").scrollIntoView({behavior:"smooth",block:"start"});};
+  els.days.appendChild(b);
+ });
+}
+function renderHours(){
+ const d=state.dayData[state.selDay];if(!d){$("secHours").hidden=true;return;}
+ $("secHours").hidden=false;
+ $("hoursTitle").textContent="Stündlich – "+fmtDay(d,state.selDay);
+ $("suninfo").innerHTML=
+  "<span class='chip'>🌅 Dämmerung <b>"+hm(d.dawn)+"</b> · Aufgang <b>"+hm(d.sunrise)+"</b></span>"+
+  "<span class='chip'>🌇 Untergang <b>"+hm(d.sunset)+"</b> · Dämmerung <b>"+hm(d.dusk)+"</b></span>"+
+  "<span class='chip'>"+d.moon.emoji+" "+esc(d.moon.name)+" <b>"+d.moon.pct+" %</b> · Aufg. <b>"+hm(d.moonrise)+"</b> · Unterg. <b>"+hm(d.moonset)+"</b></span>";
+ els.hours.innerHTML="";
+ d.hours.forEach(h=>{
+  const [ic]=wmo(h.code);const past=h.loc<state.nowLoc&&state.selDay===0;
+  const tw=twilightFactor(h,d)>0.55;
+  const row=document.createElement("div");row.className="hrow2"+(tw?" dusk":"")+(past?" past":"");
+  row.innerHTML="<span class='t'>"+pad(h.loc.getUTCHours())+":00</span><span>"+ic+"</span>"+
+  "<span><span class='sbar'><i style='width:"+h.score+"%'></i></span></span>"+
+  "<span class='wind'>"+Math.round(h.wind)+"<small>/"+Math.round(h.gust)+"</small> <span class='arrow' style='display:inline-block;transform:rotate("+(h.wdir+180)+"deg)'>↑</span><small>"+dirTxt(h.wdir)+"</small></span>"+
+  "<span class='pr'>"+(h.precip>0?h.precip.toFixed(1)+"<small> mm</small>":"–")+"<small> "+h.pprob+"%</small></span>"+
+  "<span>"+Math.round(h.temp)+"°</span>";
+  row.title="Score "+h.score+" ("+scoreTxt(h.score)+") · Luftdruck "+Math.round(h.press)+" hPa · Wolken "+h.cloud+" %";
+  els.hours.appendChild(row);
+ });
+}
+function renderWindows(){
+ $("secWin").hidden=false;els.windows.innerHTML="";
+ if(!state.wins.length){els.windows.innerHTML="<p class='hint'>In den nächsten Tagen kein Top-Fenster (Score ≥ 58). Schau in die Stundenansicht für die relativ besten Zeiten.</p>";$("allIcs").style.display="none";return;}
+ $("allIcs").style.display="block";
+ state.wins.forEach(w=>{
+  const div=document.createElement("div");div.className="win"+(w.peak<70?" mid":"");
+  const ds=WD[w.start.getUTCDay()]+" "+pad(w.start.getUTCDate())+"."+pad(w.start.getUTCMonth()+1)+".";
+  div.innerHTML="<div class='sc'>"+w.peak+"<small>SCORE</small></div>"+
+  "<div class='wt'><b>"+ds+" · "+hm(w.start)+"–"+hm(w.end)+" · "+esc(w.kind)+"</b><div class='why'>"+esc(w.why)+"</div></div>";
+  const btn=document.createElement("button");btn.className="ics";btn.textContent="📅 .ics";
+  btn.onclick=()=>downloadIcs([w],"jagdfenster-"+w.start.toISOString().slice(0,10)+".ics");
+  div.appendChild(btn);els.windows.appendChild(div);
+ });
+}
+function renderMap(){
+ if(typeof L==="undefined"){$("secMap").hidden=true;return;}
+ $("secMap").hidden=false;
+ const {lat,lon}=state.loc,d=state.dayData[state.selDay];
+ if(!state.map){
+  state.map=L.map("map",{zoomControl:true,attributionControl:true}).setView([lat,lon],13);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:"© OpenStreetMap"}).addTo(state.map);
+ } else state.map.setView([lat,lon],state.map.getZoom());
+ if(state.marker)state.marker.remove();
+ state.marker=L.circleMarker([lat,lon],{radius:7,color:"#d9a441",fillColor:"#d9a441",fillOpacity:.9}).addTo(state.map);
+ if(state.windMk)state.windMk.remove();
+ if(d){
+  const icon=L.divIcon({className:"",html:"<div class='windArrow'><div class='a' style='transform:rotate("+(d.wdir+180)+"deg)'>➤</div><div class='l'>"+dirTxt(d.wdir)+" · "+Math.round(d.wmax)+" km/h</div></div>",iconSize:[120,70],iconAnchor:[60,35]});
+  state.windMk=L.marker([lat,lon],{icon,interactive:false,zIndexOffset:500}).addTo(state.map);
+  $("mapnote").textContent="Pfeil = Windrichtung (wohin der Wind weht), dominanter Wind am "+fmtDay(d,state.selDay)+". Für den Ansitz: Wind muss vom Wild zu dir stehen – also gegen die Pfeilrichtung ansitzen.";
+ }
+ setTimeout(()=>state.map.invalidateSize(),250);
+}
+
+/* ===================== Jagdzeiten ===================== */
+function parseRanges(s){
+ if(s==="GJ")return"GJ";
+ return s.split(",").map(r=>{const[a,b]=r.split("-");const[ad,am]=a.split(".").map(Number);const[bd,bm]=b.split(".").map(Number);return{am,ad,bm,bd};});
+}
+function inSeason(ranges,date){
+ if(ranges==="GJ")return true;
+ const m=date.getUTCMonth()+1,dd=date.getUTCDate();const v=m*100+dd;
+ return ranges.some(r=>{const a=r.am*100+r.ad,b=r.bm*100+r.bd;return a<=b?(v>=a&&v<=b):(v>=a||v<=b);});
+}
+function fmtRanges(s){return s==="GJ"?"ganzjährig *":s.replace(/-/g,"–").replace(/,/g," u. ");}
+function renderJagd(){
+ const sel=$("jzLand");const land=sel.value;const data=JZ[land];const list=$("jzList");
+ $("jzLandTitle").textContent="– "+land;
+ if(!data){list.innerHTML="<p class='hint'>Keine Daten.</p>";return;}
+ const only=$("jzOnly").checked;const today=state.nowLoc||toLoc(new Date());
+ let html="";
+ for(const cat of["S","R","F"]){
+  const items=data.list.filter(e=>e[0]===cat).map(e=>({name:e[1],rs:parseRanges(e[2]),raw:e[2]}))
+   .map(it=>({...it,open:inSeason(it.rs,today)})).filter(it=>!only||it.open);
+  if(!items.length)continue;
+  html+="<div class='jzgroup'><h3>"+CATS[cat]+"</h3>";
+  items.forEach(it=>{html+="<div class='jzrow"+(it.open?"":" closed-row")+"'><span class='dot "+(it.open?"open":"closed")+"'></span><span class='nm'>"+esc(it.name)+"</span><span class='pd'>"+esc(fmtRanges(it.raw))+"</span></div>";});
+  html+="</div>";
+ }
+ list.innerHTML=html||"<p class='hint'>Aktuell nichts jagdbar (nach dieser Liste).</p>";
+ $("jzNote").innerHTML="<b>Hinweis:</b> "+esc(data.note)+" — * ganzjährig = § 22 Abs. 4 BJagdG (Elterntierschutz) beachten. Alle übrigen Arten: ganzjährig geschont. Angaben ohne Gewähr (Stand Recherche: Dez. 2026) – maßgeblich ist die aktuelle Landesverordnung.";
+}
+(function initJz(){
+ const sel=$("jzLand");
+ Object.keys(JZ).sort().forEach(l=>{const o=document.createElement("option");o.value=l;o.textContent=l;sel.appendChild(o);});
+ sel.value="Schleswig-Holstein";
+ sel.onchange=renderJagd;$("jzOnly").onchange=renderJagd;
+})();
+
+/* ===================== Rotlicht ===================== */
+const redBtn=$("redBtn");
+function setRed(on){
+ document.documentElement.classList.toggle("red",on);redBtn.classList.toggle("on",on);
+ document.querySelector("meta[name=theme-color]").content=on?"#000000":"#0b0f0c";
+ store.set("red",on);
+ if(state.map)setTimeout(()=>state.map.invalidateSize(),100);
+}
+redBtn.onclick=()=>setRed(!document.documentElement.classList.contains("red"));
+$("dim").oninput=e=>{$("dimmer").style.opacity=e.target.value/100;};
+
+/* ===================== Start ===================== */
+(function init(){
+ if(store.get("red"))setRed(true);
+ const saved=store.get("loc");
+ state.nowLoc=toLoc(new Date());
+ if(saved&&saved.lat){els.q.value=saved.name;selectLoc(saved);}
+ else{renderJagd();banner("👋 Such oben einen Ort (z. B. dein Revier) – dann bekommst du Wetter, Wind, Mond, Jagdfenster und Jagdzeiten.");}
+})();
+</script>
+</body>
+</html>
