@@ -129,7 +129,10 @@ html.red .wchip.on{border-color:var(--acc);color:var(--acc)}
 .scell{display:flex;align-items:center;gap:8px}
 .scell b{min-width:22px;text-align:right;font-variant-numeric:tabular-nums}
 .c-top{color:var(--good)}.c-ok{color:var(--warn)}.c-low{color:var(--bad)}
-.ic,.ic2{font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif}
+.wic{stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+.wsun{color:var(--acc)}.wcld{color:var(--mut)}
+.day .ic{height:32px;display:flex;align-items:center}.day .ic .wic{width:30px;height:30px}
+.ic2{display:flex;align-items:center}.ic2 .wic{width:22px;height:22px}
 .sbar{display:block;flex:1;height:7px;border-radius:4px;background:var(--line);position:relative;overflow:hidden}
 .sbar i{position:absolute;inset:0;right:auto;border-radius:4px;background:var(--moss)}
 .hhead{display:grid;grid-template-columns:52px 34px 1fr 86px 70px 56px;gap:6px;padding:6px 10px;font-size:11.5px;letter-spacing:.06em;color:var(--mut);text-transform:uppercase}
@@ -505,7 +508,31 @@ let state={loc:null,wx:null,selDay:0,hoursAbs:[],dayData:[],wins:[],map:null,mar
 const store={get(k){try{return JSON.parse(localStorage.getItem("jw_"+k));}catch(_){return null;}},set(k,v){try{localStorage.setItem("jw_"+k,JSON.stringify(v));}catch(_){ }}};
 const WMO={0:["☀️","klar"],1:["⛅","heiter"],2:["⛅","wolkig"],3:["☁️","bedeckt"],45:["🌫","Nebel"],48:["🌫","Raureifnebel"],51:["🌧","Niesel"],53:["🌧","Niesel"],55:["🌧","Niesel"],56:["🌧","gefr. Niesel"],57:["🌧","gefr. Niesel"],61:["🌧","Regen"],63:["🌧","Regen"],65:["🌧","starker Regen"],66:["🌧","Eisregen"],67:["🌧","Eisregen"],71:["❄️","Schnee"],73:["❄️","Schnee"],75:["❄️","starker Schnee"],77:["❄️","Schneegriesel"],80:["🌧","Schauer"],81:["🌧","Schauer"],82:["⛈","starke Schauer"],85:["❄️","Schneeschauer"],86:["❄️","Schneeschauer"],95:["⛈","Gewitter"],96:["⛈","Gewitter/Hagel"],99:["⛈","Gewitter/Hagel"]};
 const wmo=c=>WMO[c]||["•",""];
-const hourIcon=h=>(!h.day&&h.code<=1)?"🌙":(!h.day&&h.code===2?"☁️":wmo(h.code)[0]);
+/* Wetter-Icons als eingebaute SVGs (unabhängig von Emoji-Fonts) */
+const P={
+ cloud:'<path d="M7 17h9.3a3.6 3.6 0 0 0 .5-7.2A5.2 5.2 0 0 0 6.7 8.5 3.9 3.9 0 0 0 7 17z"/>',
+ cloudHi:'<path d="M7 14.5h9.3a3.6 3.6 0 0 0 .5-7.2A5.2 5.2 0 0 0 6.7 6 3.9 3.9 0 0 0 7 14.5z"/>',
+ sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2.5V5M12 19v2.5M2.5 12H5M19 12h2.5M5.2 5.2l1.7 1.7M17.1 17.1l1.7 1.7M18.8 5.2l-1.7 1.7M6.9 17.1l-1.7 1.7"/>',
+ moon:'<path d="M19.5 14.2A7.6 7.6 0 1 1 9.8 4.5a6 6 0 0 0 9.7 9.7z"/>',
+ sunSm:'<circle cx="16.5" cy="7" r="2.6"/><path d="M16.5 2.6v1.3M21 7h-1.3M19.6 3.9l-.9.9M13.4 3.9l.9.9"/>',
+ moonSm:'<path d="M19.8 8.6a4.3 4.3 0 1 1-5.5-5.5 3.5 3.5 0 0 0 5.5 5.5z"/>',
+ cloudFront:'<path d="M5.5 19h8.2a3.1 3.1 0 0 0 .4-6.2A4.5 4.5 0 0 0 5.3 12 3.4 3.4 0 0 0 5.5 19z"/>',
+ rain:'<path d="M8.5 19.2l-1 2.3M12.3 19.2l-1 2.3M16.1 19.2l-1 2.3"/>',
+ snow:'<path stroke-width="2.6" d="M8.5 19.6h.01M12.2 21h.01M15.9 19.6h.01"/>',
+ bolt:'<path d="M12.8 14.8l-2.3 3.7h2.7l-2.4 3.9"/>',
+ fog:'<path d="M5.8 18h12.4M7.3 20.7h9.4"/>'
+};
+function svgW(code,isDay){
+ let body,cls="wcld";
+ if(code<=0){body=isDay?P.sun:P.moon;cls="wsun";}
+ else if(code<=2){body=(isDay?P.sunSm:P.moonSm)+P.cloudFront;}
+ else if(code===3){body=P.cloud;}
+ else if(code<=48){body=P.cloudHi+P.fog;}
+ else if(code>=95||code===82){body=P.cloudHi+P.bolt;}
+ else if(code>=71&&code<=77||code===85||code===86){body=P.cloudHi+P.snow;}
+ else{body=P.cloudHi+P.rain;}
+ return '<svg class="wic '+cls+'" viewBox="0 0 24 24" aria-hidden="true">'+body+'</svg>';
+}
 /* Bevorzugte Windrichtung (Sektoren: 0=N,1=NO,2=O,3=SO,4=S,5=SW,6=W,7=NW) */
 const SECT=["N","NO","O","SO","S","SW","W","NW"];
 let wprefs=store.get("wdirs"); if(!Array.isArray(wprefs))wprefs=[5,6,7]; // Standard: SW, W, NW
@@ -715,9 +742,9 @@ function fmtDay(d,i){const dt=d.date;return i===0?"Heute":(i===1?"Morgen":WD[dt.
 function renderDays(){
  els.days.innerHTML="";
  state.dayData.forEach((d,i)=>{
-  const [ic]=wmo(d.code);
+  const ic=svgW(d.code,1);
   const b=document.createElement("button");b.className="day"+(i===state.selDay?" sel":"");
-  b.innerHTML="<div class='dn'>"+fmtDay(d,i)+"</div><div class='ic'>"+ic+"</div>"+
+  b.innerHTML="<div class='dn'>"+fmtDay(d,i)+"</div><div class='ic' title='"+wmo(d.code)[1]+"'>"+ic+"</div>"+
   "<div class='tt'>"+Math.round(d.tmax)+"° <small>/ "+Math.round(d.tmin)+"°</small></div>"+
   "<div class='row'><span>💨 "+Math.round(d.wmax)+" <small>km/h</small></span><span class='arrow' style='transform:rotate("+(d.wdir+180)+"deg)'>↑</span> <span>"+dirTxt(d.wdir)+"</span></div>"+
   "<div class='row'><span>🌧 "+(d.rain||0).toFixed(1)+" mm</span><span>"+(d.rprob??0)+" %</span></div>"+
@@ -737,7 +764,7 @@ function renderHours(){
   "<span class='chip'>"+d.moon.emoji+" "+esc(d.moon.name)+" <b>"+d.moon.pct+" %</b> · Aufg. <b>"+hm(d.moonrise)+"</b> · Unterg. <b>"+hm(d.moonset)+"</b></span>";
  els.hours.innerHTML="";
  d.hours.forEach(h=>{
-  const ic=hourIcon(h);const past=h.loc<state.nowLoc&&state.selDay===0;
+  const ic=svgW(h.code,h.day);const past=h.loc<state.nowLoc&&state.selDay===0;
   const tw=twilightFactor(h,d)>0.55;
   const cc=h.score>=70?"c-top":(h.score>=50?"c-ok":"c-low");
   const row=document.createElement("div");row.className="hrow2"+(tw?" dusk":"")+(past?" past":"");
