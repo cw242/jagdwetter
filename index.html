@@ -182,6 +182,7 @@ dialog .close{background:var(--card);border:1px solid var(--line);border-radius:
     <tr><td><b>bis 10</b></td><td>Temperatur – ideal etwa −4 bis +12 °C (Wildaktivität)</td></tr>
     <tr><td><b>bis 10</b></td><td>Luftdrucktrend – stabil/steigend gut, stark fallend schlecht</td></tr>
     <tr><td><b>bis 5</b></td><td>Bewölkung – klarer Himmel leicht bevorzugt</td></tr>
+    <tr><td><b>bis −20</b></td><td>Nebel/Sichtweite – Abzug unter 4 km Sicht, stark unter 1 km, massiv unter 200 m (Ansprechen, sicherer Schuss)</td></tr>
     <tr><td><b>+8/−6</b></td><td>Windrichtung – passt sie zu deiner Revier-Einstellung oben: Bonus; Nachbarsektor +3; sonst Abzug</td></tr>
     <tr><td><b>+7</b></td><td>Mondlicht-Bonus nachts bei ≥ 60 % beleuchtetem Mond und wenig Wolken (Sauen)</td></tr>
    </table>
@@ -606,7 +607,7 @@ async function loadWeather(){
  const {lat,lon}=state.loc;
  els.days.innerHTML="<div class='skel'>Lade Vorhersage …</div>";
  const url="https://api.open-meteo.com/v1/forecast?latitude="+lat+"&longitude="+lon+
- "&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,cloud_cover,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day"+
+ "&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,cloud_cover,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day,visibility"+
  "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant"+
  "&timezone=auto&forecast_days=6";
  try{
@@ -625,7 +626,7 @@ function buildModel(){
  const hours=H.time.map((t,i)=>{
   const loc=new Date(t+":00Z"); // Ortszeit als UTC-Date
   return{i,loc,abs:toAbs(loc),temp:H.temperature_2m[i],pprob:H.precipitation_probability[i]??0,precip:H.precipitation[i]??0,
-   code:H.weather_code[i],cloud:H.cloud_cover[i]??50,press:H.surface_pressure[i],wind:H.wind_speed_10m[i],wdir:H.wind_direction_10m[i],gust:H.wind_gusts_10m[i]??H.wind_speed_10m[i],day:H.is_day[i]};
+   code:H.weather_code[i],cloud:H.cloud_cover[i]??50,press:H.surface_pressure[i],wind:H.wind_speed_10m[i],wdir:H.wind_direction_10m[i],gust:H.wind_gusts_10m[i]??H.wind_speed_10m[i],day:H.is_day[i],vis:(H.visibility&&H.visibility[i]!=null)?H.visibility[i]:null};
  });
  // Tage (max 5)
  state.dayData=D.time.slice(0,5).map((dt,di)=>{
@@ -670,7 +671,11 @@ function score(h,d){
  let pt=h.ptrend>=-0.3?10:(h.ptrend>-1.2?6:2);
  let tw=twilightFactor(h,d)*30;
  let cl=5-(h.cloud/100)*3;
- let s=wind+pr+t+pt+tw+cl+windPrefAdj(h.wdir);
+ // Sichtweite/Nebel: unter 4 km zunehmender Abzug (Ansprechen & sicherer Schuss)
+ let fog=0;
+ if(h.vis!=null){ if(h.vis<200)fog=-20; else if(h.vis<500)fog=-14; else if(h.vis<1000)fog=-9; else if(h.vis<4000)fog=-4; }
+ else if(h.code===45||h.code===48)fog=-9;
+ let s=wind+pr+t+pt+tw+cl+fog+windPrefAdj(h.wdir);
  if(!h.day&&d.moon.pct>=60&&h.cloud<55)s+=7; // Mondlicht: Nachtansitz Sauen
  return Math.round(clamp(s,0,100));
 }
@@ -701,7 +706,8 @@ function computeWindows(){
   const dry=w.hs.every(h=>h.precip<=0.2&&h.pprob<60);
   const wAdj=windPrefAdj(dirs);
   const wTag=wprefs.length?(wAdj>0?"Wind passt ✓":(wAdj<0?"Wind ungünstig":"Wind neutral")):null;
-  const why=[Math.round(avgW)+" km/h aus "+dirTxt(dirs),wTag,dry?"trocken":"etwas Niederschlag möglich",Math.round(w.hs[0].temp)+"°C",d.moon.emoji+" "+d.moon.pct+" %"].filter(Boolean).join(" · ");
+  const foggy=w.hs.some(h=>h.vis!=null&&h.vis<1000)?"Nebel möglich":null;
+  const why=[Math.round(avgW)+" km/h aus "+dirTxt(dirs),wTag,dry?"trocken":"etwas Niederschlag möglich",foggy,Math.round(w.hs[0].temp)+"°C",d.moon.emoji+" "+d.moon.pct+" %"].filter(Boolean).join(" · ");
   return{start,end,peak,kind,why,d};
  });
  wins.sort((a,b)=>b.peak-a.peak);
@@ -773,7 +779,7 @@ function renderHours(){
   "<span class='wind'>"+Math.round(h.wind)+"<small>/"+Math.round(h.gust)+"</small> <span class='arrow' style='display:inline-block;transform:rotate("+(h.wdir+180)+"deg)'>↑</span><small>"+dirTxt(h.wdir)+"</small></span>"+
   "<span class='pr'>"+(h.precip>0?h.precip.toFixed(1)+"<small> mm</small>":"–")+"<small> "+h.pprob+"%</small></span>"+
   "<span>"+Math.round(h.temp)+"°</span>";
-  row.title="Score "+h.score+" ("+scoreTxt(h.score)+") · Luftdruck "+Math.round(h.press)+" hPa · Wolken "+h.cloud+" %";
+  row.title="Score "+h.score+" ("+scoreTxt(h.score)+") · Luftdruck "+Math.round(h.press)+" hPa · Wolken "+h.cloud+" %"+(h.vis!=null?" · Sicht "+(h.vis>=1000?(h.vis/1000).toFixed(h.vis<4000?1:0)+" km":Math.round(h.vis)+" m"):"");
   els.hours.appendChild(row);
  });
 }
