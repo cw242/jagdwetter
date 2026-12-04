@@ -110,6 +110,8 @@ html.red .wchip.on{border-color:var(--acc);color:var(--acc)}
 </style>
  <section id="secDays">
   <h2>Nächste 5 Tage</h2>
+  <p class="hint" style="margin-bottom:6px">Zielwild &amp; Jagdart – bestimmt erlaubte Zeiten und Gewichtung:</p>
+  <div class="wprefs" id="targets" style="margin-bottom:8px"></div>
   <div class="wprefs" id="modes" style="margin-bottom:10px"></div>
   <p class="hint" style="margin-bottom:6px">Bevorzugte Windrichtung im Revier (woher der Wind kommen soll) – fließt in den Score ein:</p>
   <div class="wprefs" id="wprefs"></div>
@@ -125,6 +127,8 @@ html.red .wchip.on{border-color:var(--acc);color:var(--acc)}
 .hrow2:last-child{border-bottom:0}
 .hrow2.dusk{background:var(--card2)}
 .hrow2.past{opacity:.42}
+.hrow2.ill{opacity:.3}
+.hrow2.ill .scell b{color:var(--mut)}
 .hrow2 .t{color:var(--mut)}
 .hrow2 .wind small,.hrow2 .pr small{color:var(--mut)}
 .scell{display:flex;align-items:center;gap:8px}
@@ -191,6 +195,7 @@ dialog .close{background:var(--card);border:1px solid var(--line);border-radius:
     <tr><td><b>+7</b></td><td>Mondlicht-Bonus nachts bei ≥ 60 % beleuchtetem Mond und wenig Wolken (Sauen)</td></tr>
    </table>
    <p style="margin-top:6px"><b>Jagdfenster</b> = zusammenhängende künftige Stunden mit Score ≥ 58. Davon zeigen wir die 6 stärksten (nach Spitzenwert), chronologisch sortiert; „Morgen-/Abendansitz“ richtet sich nach der Lage zu Sonnenauf- bzw. -untergang.</p>
+   <p style="margin-top:6px"><b>Zielwild &amp; erlaubte Zeit</b> (§ 19 Abs. 1 Nr. 4 BJagdG): Schalen- und Federwild nur von 1,5 h vor Sonnenaufgang bis 1,5 h nach Sonnenuntergang – Stunden außerhalb werden ausgegraut und nie als Fenster vorgeschlagen. Schwarz- und Raubwild: Nachtjagd erlaubt, gute Nachtstunden (Mond, Schnee) zählen voll. Bei „Alle“ werden Nachtfenster mit „nachts nur Schwarz-/Raubwild“ markiert. Landesrechtliche Ausnahmen möglich – ohne Gewähr.</p>
   </details>
  </section>
  <dialog id="icsDlg">
@@ -543,6 +548,19 @@ const SECT=["N","NO","O","SO","S","SW","W","NW"];
 let wprefs=store.get("wdirs"); if(!Array.isArray(wprefs))wprefs=[5,6,7]; // Standard: SW, W, NW
 /* Jagdmodus: Ansitz (Standard) oder Pirsch */
 let MODE=store.get("mode")==="pirsch"?"pirsch":"ansitz";
+/* Zielwild: bestimmt die rechtlich erlaubte Jagdzeit (§ 19 Abs. 1 Nr. 4 BJagdG) */
+const TLABEL={alle:"Alle",schalen:"Schalenwild",sau:"Schwarzwild",raub:"Raubwild",feder:"Federwild"};
+let TARGET=store.get("target");if(!TLABEL[TARGET])TARGET="alle";
+const nightAllowed=()=>TARGET==="sau"||TARGET==="raub"||TARGET==="alle";
+function renderTargets(){
+ const m=$("targets");m.innerHTML="";
+ Object.keys(TLABEL).forEach(k=>{
+  const b=document.createElement("button");b.className="wchip"+(TARGET===k?" on":"");b.textContent=TLABEL[k];
+  b.title=k==="alle"?"Alle guten Fenster; Nachtfenster gelten nur für Schwarz-/Raubwild":(k==="sau"||k==="raub")?"Nachtjagd erlaubt":"Jagd nur 1,5 h vor Sonnenaufgang bis 1,5 h nach Sonnenuntergang";
+  b.onclick=()=>{TARGET=k;store.set("target",k);renderTargets();if(state.wx){buildModel();renderAll();}};
+  m.appendChild(b);
+ });
+}
 function renderModes(){
  const m=$("modes");m.innerHTML="";
  [["ansitz","Ansitz"],["pirsch","Pirsch"]].forEach(([k,l])=>{
@@ -661,11 +679,14 @@ function buildModel(){
   const iso=h.loc.toISOString().slice(0,10);const d=byIso[iso];if(!d)return;
   const p3=hours[Math.max(0,i-3)].press;h.ptrend=h.press-p3;
   let w12=0;for(let k=Math.max(0,i-12);k<i;k++)w12+=hours[k].precip||0;h.wet12=w12;
+  const tm=+h.loc+1800000; // Stundenmitte
+  h.dayLegal=(tm>=+d.sunrise-5400000&&tm<=+d.sunset+5400000); // Schalen-/Federwild-Fenster
+  h.legal=nightAllowed()||h.dayLegal;
   h.score=score(h,d);d.hours.push(h);
  });
  state.dayData.forEach(d=>{
-  const rel=d.hours.filter(h=>h.loc>=new Date(+nowLoc-1800000));
-  d.best=rel.length?Math.max(...rel.map(h=>h.score)):Math.max(0,...d.hours.map(h=>h.score));
+  const rel=d.hours.filter(h=>h.legal&&h.loc>=new Date(+nowLoc-1800000));
+  d.best=rel.length?Math.max(...rel.map(h=>h.score)):Math.max(0,...d.hours.filter(h=>h.legal).map(h=>h.score));
  });
  state.hoursAbs=hours;state.nowLoc=nowLoc;
  computeWindows();
@@ -687,6 +708,10 @@ function score(h,d){
  let t=clamp(10-Math.max(0,Math.abs(h.temp-4)-8)*1.3,0,10);
  let pt=h.ptrend>=-0.3?10:(h.ptrend>-1.2?6:2);
  let tw=twilightFactor(h,d)*30;
+ if(nightAllowed()&&!h.day){ // Sau/Raubwild: Nachtstunden sind vollwertige Jagdzeit
+  const nf=14+((d.moon.pct>=60&&h.cloud<55)?4:0)+(((h.snow||0)>=0.02)?2:0);
+  tw=Math.max(tw,nf);
+ }
  let cl=5-(h.cloud/100)*3;
  // Sichtweite/Nebel: Abzug (Ansprechen & sicherer Schuss) – bei der Pirsch milder (Deckung)
  let fog=0;
@@ -713,7 +738,7 @@ function computeWindows(){
  state.dayData.forEach(d=>{
   let run=null;
   d.hours.forEach(h=>{
-   if(h.loc<now){if(run){cand.push(run);run=null;}return;}
+   if(h.loc<now||!h.legal){if(run){cand.push(run);run=null;}return;}
    if(h.score>=58){if(!run)run={d,hs:[]};run.hs.push(h);}
    else if(run){cand.push(run);run=null;}
   });
@@ -734,7 +759,8 @@ function computeWindows(){
   const foggy=w.hs.some(h=>h.vis!=null&&h.vis<1000)?"Nebel möglich":null;
   const snowMoon=w.hs.some(h=>(h.snow||0)>=0.02&&!h.day&&d.moon.pct>=50&&h.cloud<50)?"Schnee + Mondlicht ✓":((w.hs[0].snow||0)>=0.02?"Schneedecke":null);
   const quiet=(MODE==="pirsch"&&w.hs.some(h=>h.wet12>=0.5&&h.precip<=0.2))?"leiser Boden ✓":null;
-  const why=[Math.round(avgW)+" km/h aus "+dirTxt(dirs),wTag,dry?"trocken":"etwas Niederschlag möglich",foggy,snowMoon,quiet,Math.round(w.hs[0].temp)+"°C",d.moon.emoji+" "+d.moon.pct+" %"].filter(Boolean).join(" · ");
+  const nTag=(TARGET==="alle"&&w.hs.some(h=>!h.dayLegal))?"⚖ nachts nur Schwarz-/Raubwild":null;
+  const why=[Math.round(avgW)+" km/h aus "+dirTxt(dirs),wTag,nTag,dry?"trocken":"etwas Niederschlag möglich",foggy,snowMoon,quiet,Math.round(w.hs[0].temp)+"°C",d.moon.emoji+" "+d.moon.pct+" %"].filter(Boolean).join(" · ");
   return{start,end,peak,kind,why,d};
  });
  wins.sort((a,b)=>b.peak-a.peak);
@@ -748,7 +774,7 @@ function buildIcs(wins){
  wins.forEach((w,i)=>{
   L.push("BEGIN:VEVENT","UID:jagd-"+(+w.start)+"-"+i+"@jagdwetter","DTSTAMP:"+dts,
   "DTSTART:"+icsStamp(w.start),"DTEND:"+icsStamp(w.end),
-  "SUMMARY:🎯 "+w.kind+" – Score "+w.peak+" ("+state.loc.name+")",
+  "SUMMARY:🎯 "+w.kind+(TARGET==="alle"?"":" "+TLABEL[TARGET])+" – Score "+w.peak+" ("+state.loc.name+")",
   "DESCRIPTION:"+w.why.replace(/,/g,"\\,")+"\\nJagdwetter-Prognose – vor dem Ansitz aktuelle Lage prüfen.",
   "LOCATION:"+String(state.loc.name).replace(/,/g,"\\,"),
   "BEGIN:VALARM","TRIGGER:-PT90M","ACTION:DISPLAY","DESCRIPTION:Jagdfenster in 90 Minuten","END:VALARM","END:VEVENT");
@@ -791,27 +817,33 @@ function renderHours(){
  const d=state.dayData[state.selDay];if(!d){$("secHours").hidden=true;return;}
  $("secHours").hidden=false;
  $("hoursTitle").textContent="Stündlich – "+fmtDay(d,state.selDay);
+ const ls=new Date(+d.sunrise-5400000),le=new Date(+d.sunset+5400000);
+ const legalChip=TARGET==="alle"
+  ?"⚖ Schalen-/Federwild <b>"+hm(ls)+"–"+hm(le)+"</b> · Schwarz-/Raubwild <b>ganze Nacht</b>"
+  :(nightAllowed()?"⚖ "+TLABEL[TARGET]+": <b>Nachtjagd erlaubt</b>":"⚖ "+TLABEL[TARGET]+": erlaubt <b>"+hm(ls)+"–"+hm(le)+"</b>");
  $("suninfo").innerHTML=
   "<span class='chip'>🌅 Dämmerung <b>"+hm(d.dawn)+"</b> · Aufgang <b>"+hm(d.sunrise)+"</b></span>"+
   "<span class='chip'>🌇 Untergang <b>"+hm(d.sunset)+"</b> · Dämmerung <b>"+hm(d.dusk)+"</b></span>"+
-  "<span class='chip'>"+d.moon.emoji+" "+esc(d.moon.name)+" <b>"+d.moon.pct+" %</b> · Aufg. <b>"+hm(d.moonrise)+"</b> · Unterg. <b>"+hm(d.moonset)+"</b></span>";
+  "<span class='chip'>"+d.moon.emoji+" "+esc(d.moon.name)+" <b>"+d.moon.pct+" %</b> · Aufg. <b>"+hm(d.moonrise)+"</b> · Unterg. <b>"+hm(d.moonset)+"</b></span>"+
+  "<span class='chip'>"+legalChip+"</span>";
  els.hours.innerHTML="";
  d.hours.forEach(h=>{
   const ic=svgW(h.code,h.day);const past=h.loc<state.nowLoc&&state.selDay===0;
   const tw=twilightFactor(h,d)>0.55;
   const cc=h.score>=70?"c-top":(h.score>=50?"c-ok":"c-low");
-  const row=document.createElement("div");row.className="hrow2"+(tw?" dusk":"")+(past?" past":"");
+  const row=document.createElement("div");row.className="hrow2"+(tw?" dusk":"")+(past?" past":"")+(h.legal?"":" ill");
   row.innerHTML="<span class='t'>"+pad(h.loc.getUTCHours())+":00</span><span class='ic2'>"+ic+"</span>"+
   "<span class='scell'><b class='"+cc+"'>"+h.score+"</b><span class='sbar'><i style='width:"+h.score+"%'></i></span></span>"+
   "<span class='wind'>"+Math.round(h.wind)+"<small>/"+Math.round(h.gust)+"</small> <span class='arrow' style='display:inline-block;transform:rotate("+(h.wdir+180)+"deg)'>↑</span><small>"+dirTxt(h.wdir)+"</small></span>"+
   "<span class='pr'>"+(h.precip>0?h.precip.toFixed(1)+"<small> mm</small>":"–")+"<small> "+h.pprob+"%</small></span>"+
   "<span>"+Math.round(h.temp)+"°</span>";
-  row.title="Score "+h.score+" ("+scoreTxt(h.score)+") · Luftdruck "+Math.round(h.press)+" hPa · Wolken "+h.cloud+" %"+(h.vis!=null?" · Sicht "+(h.vis>=1000?(h.vis/1000).toFixed(h.vis<4000?1:0)+" km":Math.round(h.vis)+" m"):"");
+  row.title=(h.legal?"":"Außerhalb der erlaubten Jagdzeit für "+TLABEL[TARGET]+" · ")+"Score "+h.score+" ("+scoreTxt(h.score)+") · Luftdruck "+Math.round(h.press)+" hPa · Wolken "+h.cloud+" %"+(h.vis!=null?" · Sicht "+(h.vis>=1000?(h.vis/1000).toFixed(h.vis<4000?1:0)+" km":Math.round(h.vis)+" m"):"");
   els.hours.appendChild(row);
  });
 }
 function renderWindows(){
  $("secWin").hidden=false;els.windows.innerHTML="";
+ document.querySelector("#secWin h2").textContent="Beste Jagdfenster"+(TARGET==="alle"?"":" – "+TLABEL[TARGET]);
  if(!state.wins.length){els.windows.innerHTML="<p class='hint'>In den nächsten Tagen kein Top-Fenster (Score ≥ 58). Schau in die Stundenansicht für die relativ besten Zeiten.</p>";$("allIcs").style.display="none";return;}
  $("allIcs").style.display="block";
  state.wins.forEach(w=>{
@@ -891,7 +923,7 @@ $("dim").oninput=e=>{$("dimmer").style.opacity=e.target.value/100;};
 
 /* ===================== Start ===================== */
 (function init(){
- renderModes();renderWprefs();
+ renderTargets();renderModes();renderWprefs();
  if(store.get("red"))setRed(true);
  const saved=store.get("loc");
  state.nowLoc=toLoc(new Date());
