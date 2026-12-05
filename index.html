@@ -897,7 +897,8 @@ function renderMap(){
  if(d){
   const icon=L.divIcon({className:"",html:"<div class='windArrow'><div class='a' style='transform:rotate("+(d.wdir+180)+"deg)'>➤</div><div class='l'>"+dirTxt(d.wdir)+" · "+Math.round(d.wmax)+" km/h</div></div>",iconSize:[120,70],iconAnchor:[60,35]});
   state.windMk=L.marker([lat,lon],{icon,interactive:false,zIndexOffset:500}).addTo(state.map);
-  $("mapnote").textContent="Pfeil = Windrichtung (wohin der Wind weht), dominanter Wind am "+fmtDay(d,state.selDay)+". Für den Ansitz: Wind muss vom Wild zu dir stehen – also gegen die Pfeilrichtung ansitzen.";
+  const when=state.selDay===0?"heute":(state.selDay===1?"morgen":"am "+fmtDay(d,state.selDay));
+  $("mapnote").textContent="Pfeil = Windrichtung (wohin der Wind weht), dominanter Wind "+when+". Für den Ansitz: Der Wind muss vom Wild zu dir stehen – also gegen die Pfeilrichtung ansitzen.";
  }
  setTimeout(()=>state.map.invalidateSize(),250);
 }
