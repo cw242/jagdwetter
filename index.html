@@ -281,13 +281,13 @@ footer a{color:var(--mut)}
  Zeitformat: "TT.MM-TT.MM[,TT.MM-TT.MM]" | "GJ" (ganzjährig, §22(4) BJagdG beachten)
 */
 const JZ = {
-"Schleswig-Holstein":{note:"Quelle: JagdZV SH 2019 (zuletzt geänd. 16.07.2024) / LJV SH. Graugans: 16.–31.01. u. Sep/Okt ggf. nur Schadensabwehr – lokale Regeln prüfen. Nonnengans: nur Vergrämung/Schadensabwehr in bestimmten Kreisen. Fuchs/Kaninchen: ganzjährig außendeichs (Küstenvogelschutz).",list:[
+"Schleswig-Holstein":{note:"Quelle: JagdZV SH 2019 (zuletzt geänd. 16.07.2024) / LJV SH. Nutria: ganzjährig seit der Novelle 01/2024. Dachs: an Deichen/Warften ganzjährig (Hochwasserschutz). Graugans: 16.–31.01. u. Sep/Okt ggf. nur Schadensabwehr – lokale Regeln prüfen. Nonnengans: nur Vergrämung/Schadensabwehr in bestimmten Kreisen. Fuchs/Kaninchen: ganzjährig außendeichs (Küstenvogelschutz).",list:[
 ["S","Rotwild – Hirsche & Alttiere","01.08-31.01"],["S","Rotwild – Kälber","01.08-31.01"],["S","Rotwild – Schmaltiere","01.05-31.05,01.08-31.01"],["S","Rotwild – Schmalspießer","01.05-31.01"],
 ["S","Dam-/Sikawild – Hirsche & Alttiere","01.09-31.01"],["S","Dam-/Sikawild – Kälber","01.09-31.01"],["S","Dam-/Sikawild – Schmaltiere","01.05-31.05,01.09-31.01"],["S","Dam-/Sikawild – Schmalspießer","01.05-31.01"],
 ["S","Rehwild – Böcke","01.05-31.01"],["S","Rehwild – Schmalrehe","01.05-31.05,01.09-31.01"],["S","Rehwild – Kitze & Ricken","01.09-31.01"],
 ["S","Muffelwild","01.08-31.01"],["S","Schwarzwild","GJ"],["S","Gamswild","01.08-15.12"],
 ["R","Fuchs","01.07-28.02"],["R","Jungfüchse","GJ"],["R","Dachs","01.08-31.01"],["R","Baummarder","16.10-28.02"],["R","Steinmarder","16.10-28.02"],["R","Iltis","16.10-28.02"],["R","Hermelin","16.10-28.02"],["R","Mauswiesel","16.10-28.02"],
-["R","Marderhund","GJ"],["R","Waschbär","GJ"],["R","Mink","GJ"],["R","Nutria","01.08-28.02"],["R","Feldhase","01.10-31.12"],["R","Wildkaninchen","01.10-31.12"],
+["R","Marderhund","GJ"],["R","Waschbär","GJ"],["R","Mink","GJ"],["R","Nutria","GJ"],["R","Feldhase","01.10-31.12"],["R","Wildkaninchen","01.10-31.12"],
 ["F","Fasanenhähne","01.10-15.01"],["F","Ringeltaube","01.11-31.01"],["F","Waldschnepfe","16.10-15.01"],["F","Rabenkrähe","01.08-28.02"],["F","Silbermöwe","01.10-10.02"],
 ["F","Graugans","16.07-31.01"],["F","Kanadagans","16.07-31.01"],["F","Nilgans","16.07-31.01"],["F","Nonnengans (nur Vergrämung)","01.10-28.02"],
 ["F","Stockente","01.09-15.01"],["F","Krickente","01.10-15.01"],["F","Reiherente","01.10-15.01"],["F","Pfeifente","01.10-15.01"],
@@ -326,7 +326,7 @@ const JZ = {
 ["F","Stockente","01.09-15.01"],["F","Krickente","01.10-15.01"],["F","Pfeifente","01.10-15.01"],["F","Spießente","01.10-15.01"],["F","Tafelente","01.10-15.01"],
 ["F","Waldschnepfe","16.10-31.12"],["F","Blässhuhn","11.09-20.02"],["F","Möwen (5 Arten)","01.10-10.02"],
 ["F","Raben-/Nebelkrähe","01.08-20.02"],["F","Elster","01.08-20.02"],["F","Nandu (ab 2 J.)","01.11-31.03"],["F","Nandu – Jungvögel","GJ"]]},
-"Brandenburg":{note:"Quelle: BbgJagdDV. Gänse: diverse Einschränkungen (Vergrämung/Schadensabwehr) je nach Zeitraum/Kultur. Kormoran über BbgKorV.",list:[
+"Brandenburg":{note:"Quelle: BbgJagdDV (geänd. 2024). Nutria & Bisam: seit 06/2024 nicht mehr im Jagdrecht – Bekämpfung für Jagdausübungsberechtigte über naturschutzrechtliche Ausnahme (Erlass 30.05.2024) weiter zulässig. Gänse: diverse Einschränkungen (Vergrämung/Schadensabwehr) je nach Zeitraum/Kultur. Kormoran über BbgKorV.",list:[
 ["S","Rot-/Damwild – Hirsche, Alttiere & Kälber","01.08-31.01"],["S","Rot-/Damwild – Schmaltiere/-spießer","16.04-31.05,01.08-31.01"],
 ["S","Sikawild – Hirsche & Alttiere","01.09-31.01"],["S","Sikawild – Kälber","01.09-28.02"],["S","Sikawild – Schmalspießer","01.07-28.02"],["S","Sikawild – Schmaltiere","01.07-31.01"],
 ["S","Rehwild – Böcke & Schmalrehe","16.04-31.05,01.08-31.01"],["S","Rehwild – Kitze & Ricken","01.08-31.01"],
@@ -337,13 +337,13 @@ const JZ = {
 ["F","Graugans (mit Auflagen)","01.08-31.01"],["F","Blässgans (mit Auflagen)","16.09-31.01"],["F","Kanadagans (mit Auflagen)","16.09-31.01"],["F","Ringelgans","01.11-15.01"],["F","Nilgans","01.09-31.01"],
 ["F","Stockente","01.09-31.01"],["F","Waldschnepfe","16.10-15.01"],["F","Blässhuhn","11.09-20.02"],["F","Möwen (5 Arten)","01.10-10.02"],
 ["F","Raben-/Nebelkrähe","01.09-31.12"],["F","Elster","01.09-31.12"],["F","Kormoran (BbgKorV)","16.08-15.03"]]},
-"Berlin":{note:"Quelle: JagdA/ZV BE. Schwarzwild, Füchse & Wildkaninchen lt. VO ganzjährig bejagbar (§ 22 Abs. 4 BJagdG beachten); Tabelle nennt für Füchse zusätzlich Kernzeiten.",list:[
+"Berlin":{note:"Quelle: JagdA/ZV BE inkl. Änderungs-VO (Waschbär & Nutria ganzjährig; Rehböcke/Schmalrehe ab 01.04.). Schwarzwild, Füchse & Wildkaninchen lt. VO ganzjährig bejagbar (§ 22 Abs. 4 BJagdG beachten).",list:[
 ["S","Rotwild – Hirsche & Alttiere","01.08-31.01"],["S","Rotwild – Kälber","01.08-28.02"],["S","Rotwild – Schmalspießer","01.06-28.02"],["S","Rotwild – Schmaltiere","01.06-31.01"],
 ["S","Dam-/Sikawild – Hirsche & Alttiere","01.09-31.01"],["S","Dam-/Sikawild – Kälber","01.09-28.02"],["S","Dam-/Sikawild – Schmalspießer","01.07-28.02"],["S","Dam-/Sikawild – Schmaltiere","01.07-31.01"],
-["S","Rehwild – Böcke","01.05-15.10"],["S","Rehwild – Kitze","01.09-28.02"],["S","Rehwild – Ricken","01.09-31.01"],["S","Rehwild – Schmalrehe","01.05-31.01"],
+["S","Rehwild – Böcke","01.04-15.10"],["S","Rehwild – Kitze","01.09-28.02"],["S","Rehwild – Ricken","01.09-31.01"],["S","Rehwild – Schmalrehe","01.04-31.01"],
 ["S","Muffelwild","01.08-31.01"],["S","Schwarzwild","GJ"],
 ["R","Fuchs","GJ"],["R","Dachs","01.08-31.10"],["R","Stein-/Baummarder","16.10-28.02"],["R","Iltis","01.08-28.02"],["R","Hermelin","01.08-28.02"],["R","Mauswiesel","01.08-28.02"],
-["R","Marderhund","01.10-31.01"],["R","Waschbär","01.10-31.01"],["R","Mink","01.10-31.01"],["R","Nutria","01.10-31.01"],["R","Feldhase","01.10-15.01"],["R","Wildkaninchen","GJ"],
+["R","Marderhund","01.10-31.01"],["R","Waschbär","GJ"],["R","Mink","01.10-31.01"],["R","Nutria","GJ"],["R","Feldhase","01.10-15.01"],["R","Wildkaninchen","GJ"],
 ["F","Fasan","01.10-15.01"],["F","Rebhuhn","01.09-15.12"],["F","Ringel-/Türkentaube","01.11-20.02"],["F","Höckerschwan","01.11-20.02"],
 ["F","Graugans","01.08-31.08,01.11-15.01"],["F","Bläss-/Kanada-/Ringel-/Saatgans","01.11-15.01"],
 ["F","Stockente","01.09-15.01"],["F","übrige Wildenten","01.10-15.01"],["F","Waldschnepfe","16.10-15.01"],["F","Blässhuhn","11.09-20.02"],["F","Möwen (5 Arten)","01.10-10.02"]]},
@@ -357,26 +357,26 @@ const JZ = {
 ["F","Graugans","01.08-31.08,01.11-15.01"],["F","Bläss-/Kanada-/Ringel-/Saatgans","01.11-15.01"],
 ["F","Stockente","01.09-15.01"],["F","Krick-/Pfeif-/Spieß-/Samt-/Trauerente","01.10-15.01"],["F","Bergente","01.10-15.01"],
 ["F","Waldschnepfe","16.10-15.01"],["F","Blässhuhn","11.09-20.02"],["F","Möwen (5 Arten)","01.10-10.02"]]},
-"Nordrhein-Westfalen":{note:"Quelle: LJZeitVO NRW. Schwarzwild (außer Frischlinge): per Erlass bis 31.01.2028 ganzjährig bejagbar (§ 22 Abs. 4 BJagdG). Gänse: Schonzeit 15.10.–31.01. in Sondergebieten (Unterer Niederrhein, NSG Weseraue). Schmaltiere/-spießer: Angabe der Quelle nur Mai – LJZeitVO prüfen.",list:[
+"Nordrhein-Westfalen":{note:"Quelle: LJZeitVO NRW (Stand 29.03.2024, gegen Originaltext geprüft). Schwarzwild (außer Frischlinge): bis 31.01.2028 ganzjährig bejagbar (§ 22 Abs. 4 BJagdG). Rebhuhn: Jagdzeit bis 31.12.2027 ausgesetzt. Nutria & Bisam: nicht im Jagdrecht – Bekämpfung über Naturschutzrecht (Erlass). Gänse: Schonzeit 15.10.–31.01. in Sondergebieten (Unterer Niederrhein, Weseraue).",list:[
 ["S","Rotwild – Hirsche, Alttiere & Kälber","01.08-31.01"],["S","Rotwild – Schmaltiere/-spießer","01.05-31.05"],
 ["S","Dam-/Sikawild – Hirsche, Alttiere & Kälber","01.08-31.01"],["S","Dam-/Sikawild – Schmaltiere/-spießer","01.05-31.05"],
 ["S","Rehwild – Böcke","01.05-31.01"],["S","Rehwild – Schmalrehe","01.05-31.05,01.09-31.01"],["S","Rehwild – Kitze & Ricken","01.09-31.01"],
 ["S","Muffelwild","01.08-31.01"],["S","Schwarzwild – Frischlinge","GJ"],["S","Schwarzwild – übrige (Erlass bis 2028)","GJ"],
 ["R","Fuchs","16.07-28.02"],["R","Jungfüchse","GJ"],["R","Dachs","01.09-31.12"],["R","Jungdachse","GJ"],["R","Steinmarder","16.10-28.02"],["R","Iltis","16.10-28.02"],["R","Hermelin","01.09-28.02"],
 ["R","Marderhund","01.09-28.02"],["R","Waschbär","01.08-28.02"],["R","Jungwaschbären","GJ"],["R","Mink","16.10-28.02"],["R","Feldhase","16.10-31.12"],["R","Wildkaninchen","16.10-28.02"],["R","Jungkaninchen","GJ"],
-["F","Fasan","16.10-15.01"],["F","Rebhuhn (eingeschränkt)","01.09-15.12"],["F","Ringeltaube","01.11-20.02"],["F","Höckerschwan","01.11-20.02"],
+["F","Fasan","16.10-15.01"],["F","Ringeltaube","01.11-20.02"],["F","Höckerschwan","01.11-20.02"],
 ["F","Graugans","16.07-31.01"],["F","Kanadagans","16.07-31.01"],["F","Nilgans","16.07-31.01"],["F","Junge Nilgänse","GJ"],
 ["F","Stockente","16.09-15.01"],["F","Waldschnepfe","16.10-15.01"],["F","Rabenkrähe","01.08-10.03"],["F","Elster","01.08-28.02"],["F","Wildtruthahn","16.03-30.04"]]},
-"Hessen":{note:"Quelle: HJagdV. Rebhuhn/Blässhuhn nur unter Voraussetzungen des § 2 Abs. 5 HJagdV. Graugans: an vielen Stillgewässern verboten (Liste HJagdV).",list:[
+"Hessen":{note:"Quelle: HJagdV inkl. Änderung zum 01.04.2026 (Nutria, Waschbär, Marderhund, Mink und Nilgans ganzjährig; Dachs bis 31.12.). Rebhuhn/Blässhuhn nur unter Voraussetzungen des § 2 Abs. 5 HJagdV. Graugans: an vielen Stillgewässern verboten (Liste HJagdV).",list:[
 ["S","Rotwild – Hirsche, Alttiere & Kälber","01.08-31.01"],["S","Rotwild – Schmaltiere/-spießer","01.04-31.05,01.08-31.01"],
 ["S","Dam-/Sikawild – Hirsche & Alttiere","01.08-31.01"],["S","Dam-/Sikawild – Kälber","01.09-31.01"],["S","Dam-/Sikawild – Schmaltiere/-spießer","01.04-31.05,01.08-31.01"],
 ["S","Rehwild – Böcke & Schmalrehe","01.04-31.01"],["S","Rehwild – Kitze & Ricken","01.09-31.01"],
 ["S","Muffelwild – Widder & Schafe","01.08-31.01"],["S","Muffelwild – Schmalschafe & Jährlinge","01.04-31.05,01.08-31.01"],["S","Schwarzwild","GJ"],["S","Gamswild","01.08-15.12"],
-["R","Fuchs","15.08-28.02"],["R","Jungfüchse","GJ"],["R","Dachs","01.08-31.10"],["R","Steinmarder","16.10-28.02"],
-["R","Marderhund","01.09-28.02"],["R","Waschbär","01.08-28.02"],["R","Jungwaschbären","GJ"],["R","Mink","01.09-28.02"],["R","Nutria","01.09-28.02"],["R","Feldhase","01.10-31.12"],["R","Wildkaninchen","GJ"],
+["R","Fuchs","15.08-28.02"],["R","Jungfüchse","GJ"],["R","Dachs","01.08-31.12"],["R","Jungdachse","01.06-31.12"],["R","Steinmarder","16.10-28.02"],
+["R","Marderhund","GJ"],["R","Waschbär","GJ"],["R","Mink","GJ"],["R","Nutria","GJ"],["R","Feldhase","01.10-31.12"],["R","Wildkaninchen","GJ"],
 ["F","Fasanenhähne","01.10-15.01"],["F","Rebhuhn (eingeschränkt)","16.09-31.10"],["F","Ringeltaube","01.11-15.01"],["F","Junge Ringeltauben","01.11-20.02"],
-["F","Graugans","01.08-31.10"],["F","Kanadagans","01.08-31.10"],["F","Nilgans","01.08-15.01"],
-["F","Stockente","01.09-15.01"],["F","Blässhuhn (eingeschränkt)","01.10-15.01"],["F","Rabenkrähe","01.08-15.01"],["F","Elster","01.08-15.01"]]},
+["F","Graugans","01.08-31.10"],["F","Kanadagans","01.08-31.10"],["F","Nilgans","GJ"],
+["F","Stockente","01.09-15.01"],["F","Blässhuhn (eingeschränkt)","01.10-15.01"],["F","Rabenkrähe","01.08-15.02"],["F","Elster","01.08-31.01"]]},
 "Rheinland-Pfalz":{note:"Quelle: LJVO RP. Sikawild: ganzjährig. Gänse: Schadensabwehr auf lw. Flächen zusätzlich 01.09.–31.10. Junge Nilgänse außerhalb von Vogelschutzgebieten ganzjährig.",list:[
 ["S","Rotwild – Hirsche, Alttiere & Kälber","01.08-31.01"],["S","Rotwild – Schmaltiere/-spießer","01.05-31.01"],
 ["S","Damwild – Hirsche, Alttiere & Kälber","01.08-31.01"],["S","Damwild – Schmaltiere/-spießer","01.05-31.01"],
